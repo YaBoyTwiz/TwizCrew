@@ -424,6 +424,8 @@ P.applyLook = applyLook
 
 ---------------------------------------------------------------------------------------------------------- redraw
 local function hide()
+  -- (from the crew tab: the rows that will not show now become cards; at the top of the screen they had theirs)
+  if P.dropRows and P.bar and P.bar:current() and P.tabMode() then P.dropRows() end
   if P.root then
     stopDrag() -- a drag cut short by hiding must not leave the panel "moving"
     P.root:Hide()
@@ -1127,15 +1129,15 @@ local function onEnable()
     if C_Timer and C_Timer.After then C_Timer.After(CHEER_FOR + 1, function() ns.Log.safe(FEATURE, requestRedraw) end) end
   end)
   P.bar = FL.newBar({ seconds = Logic.NEWS_SECONDS, short = NOTICE_SHORT, max = NOTICE_QUEUE,
-    lengths = P.newsLengths })
+    lengths = P.newsLengths, onDrop = function(e) P.giveCard(e) end }) -- (a full queue: from the tab, as a card)
   P.open = nil
   ns.Bus.on(FEATURE, "FEED_ADDED", Panel.onFeed)
   ns.Bus.on(FEATURE, "FEED_ADDED", onFeedForActivity)
   ns.Bus.on(FEATURE, "FEED_CHANGED", function() if tab == "activity" then requestRedraw() end end)
   ns.Bus.on(FEATURE, "RECENT_OPENED", function() P.actUnseen = 0; requestRedraw() end)
   P.listenForNews() -- layer changes, running off, calendar notes (UI/PanelTab.lua)
-  -- a fight drops the news waiting to slide out (it is still counted as missed)
-  ns.Events.on(FEATURE, "PLAYER_REGEN_DISABLED", function() P.inCombat = true; P.bar:clear(); requestRedraw() end)
+  -- no row slides out in a fight (it is still counted as missed; from the crew tab the rows are kept for after it)
+  ns.Events.on(FEATURE, "PLAYER_REGEN_DISABLED", function() P.inCombat = true; P.fightStarted(); requestRedraw() end)
   ns.Events.on(FEATURE, "PLAYER_REGEN_ENABLED", function() P.inCombat = false; requestRedraw(); P.fightEnded() end)
   ns.Events.on(FEATURE, "PLAYER_ENTERING_WORLD", requestRedraw)
   if C_Timer and C_Timer.NewTicker then

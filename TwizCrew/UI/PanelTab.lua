@@ -54,6 +54,7 @@ local AFTER_FIGHT = 3       -- seconds after a fight ends before its news slides
 local FIGHT_MAX = 20        -- news kept from a fight at most
 local fightNews = {}        -- copies of the news that came in a fight (in scope), oldest first, until it is shown
 local fightWait = 0         -- counts the fights' ends: only the last one's wait acts
+local tookAboutMe           -- { who, at }: the last mock or congrats aimed at me the tab took (Panel.tookAboutMe)
 local seeCur, seeTarget      -- the alpha now and the one it is fading toward (nil until first set)
 local seeAt                  -- time of the last fade step (nil while settled)
 local lastSolidAt            -- when something last wanted the tab / panel solid
@@ -493,6 +494,36 @@ function P.buildTab()
   tab:Hide()
 end
 
+---------------------------------------------------------------------------------------------------------- dropped rows
+-- "Where alerts appear" is "From the crew tab" (the default; "Top of the screen" is the old way).
+local function tabMode() return ns.PopupLogic.mode(setting("alerts")) == "tab" end
+P.tabMode = tabMode
+
+-- From the crew tab, a row in the queue or kept for after a fight had no card (news to react to, or running off
+-- with the pop-ups module off). When the tab must drop it before it showed (the panel hidden or opened, a full
+-- queue, a full fight list, Keep open switched), it comes out as a card instead, so nothing is lost. An after-fight
+-- summary gives a card for each thing in it. At the top of the screen every row had its card already: nothing.
+local function giveCard(e)
+  if not tabMode() or type(e) ~= "table" then return end
+  if e.kind == "fight" then
+    for _, c in ipairs(e.items or {}) do giveCard(c) end
+    return
+  end
+  if ns.Popups and ns.Popups.news then ns.Popups.news(e) end
+end
+P.giveCard = giveCard
+
+-- Empties the news queue; from the crew tab the rows that never showed come out as cards (the one out now too,
+-- unless `keepShown`: it was on screen).
+local function dropRows(keepShown)
+  if not P.bar then return end
+  local shown, waiting = P.bar:current(), P.bar.queue
+  P.bar:clear()
+  if shown and not keepShown then giveCard(shown) end
+  for _, e in ipairs(waiting or {}) do giveCard(e) end
+end
+P.dropRows = dropRows
+
 ---------------------------------------------------------------------------------------------------------- open / close
 -- The tab's tooltip goes when the panel slides out (it could cover the header).
 local function hideTabTip()
@@ -515,7 +546,7 @@ function Panel.openTab(by)
   P.open = { by = (by == "hover" or by == "note") and by or "click", at = ns.now() }
   hoverSince = nil
   hideTabTip()
-  P.bar:clear()
+  dropRows(true) -- (the news waiting behind the one out comes out as cards: its friend may sit in a closed list)
   P.bar:clearMissed()
   flashAt = nil
   startBarTicker()
@@ -669,8 +700,9 @@ local function barTick()
   stepSlide(now)
   -- the mouse on the slid-out news keeps it out (so a click on Congrats always goes to the friend it shows); when it
   -- leaves, the news goes shortly after
+  local onCard = ns.Popups ~= nil and ns.Popups.mouseOnCard ~= nil and ns.Popups.mouseOnCard()
   if P.curView == "peek" then
-    if mouseOverPanel() then
+    if mouseOverPanel() or onCard then -- (a card hangs beyond the row: it must not jump away under the mouse)
       P.bar:delay(dt)
       newsHeld = true
     elseif newsHeld then
@@ -685,7 +717,7 @@ local function barTick()
   if not keepOpen() and P.shown then
     local onTab = mouseOverTab()
     if P.open then
-      if onTab or mouseOverPanel() then
+      if onTab or mouseOverPanel() or onCard then -- (the mouse on a card beyond the panel keeps it out too)
         P.open.leftAt, P.open.visited = nil, true
       elseif P.open.by == "note" and not P.open.visited and now - (P.open.at or now) < NOTE_MIN then
         P.open.leftAt = nil -- (opened from the note's pop-up: the mouse has not come yet)
@@ -735,8 +767,6 @@ function P.newsNow()
   return P.bar:current()
 end
 
--- "Where alerts appear" is "From the crew tab" (the default; "Top of the screen" is the old way).
-local function tabMode() return ns.PopupLogic.mode(setting("alerts")) == "tab" end
 
 -- Would this news's row show a button to react with (PanelLogic.newsReactable)?
 local function canReact(e)
@@ -752,8 +782,16 @@ end
 -- "From the crew tab": news to react to comes out as its row (with the button), everything else as a card. A pretend
 -- friend (test tools) is never congratulated or mocked, so its news gets its card: the test buttons still show their
 -- pop-ups, now beside the tab.
+-- A new level-up always clears "already congratulated" (Panel's MEMBER_LEVELUP), so that mark is left out here: the
+-- pop-up's decision and the row's are the same whatever order the handlers run in.
 local function rowNews(e)
-  return canReact(e) and not ns.isTestName(FL.keyOf(e))
+  local key = FL.keyOf(e)
+  if ns.isTestName(key) then return false end
+  if e.kind == "levelup" then
+    local R = ns.Roasts
+    return R ~= nil and R.canCheer ~= nil and R.canCheer(key) == true
+  end
+  return canReact(e)
 end
 
 -- How long a piece of news stays out: longer when its row shows a button to react with. The after-fight summary
@@ -796,6 +834,9 @@ function Panel.onFeed(e)
   flashAt = now
   local route = FL.newsRoute(e.kind, { tab = tabMode(), reactable = rowNews(e),
     popups = ns.Modules.isEnabled("popups") })
+  if tabMode() and (e.kind == "mock" or e.kind == "congrats") and e.dir == "in" then
+    tookAboutMe = { who = e.who, at = now } -- (the roasts module then shows no roast card for it: Panel.tookAboutMe)
+  end
   if route == "card" then
     if ns.Popups and ns.Popups.news then ns.Popups.news(e) end
   elseif route == "row" and not P.inCombat then
@@ -806,6 +847,8 @@ function Panel.onFeed(e)
     local c = copyOf(e)
     c.inScope, c.got = true, now
     fightNews[#fightNews + 1] = c
+  elseif route == "row" then
+    giveCard(e) -- (the fight list is full)
   end
   wakeSee()
   requestRedraw()
@@ -815,10 +858,21 @@ end
 local POPUP_OF = { online = "online", died = "death", levelup = "levelup", otherlayer = "layer_diff",
   samelayer = "layer_same", runaway = "runaway" }
 
+-- A mock or congrats aimed at me from `sender` was just taken by the tab (a row with Mock back, or a card): the roasts
+-- module shows no roast card for it then (it would say the same thing twice).
+function Panel.tookAboutMe(sender)
+  local t = tookAboutMe
+  return t ~= nil and t.at == ns.now() and type(sender) == "string" and t.who == FL.safe(sender, 40)
+end
+
 -- About 3 s after a fight ends (and not in a new fight): the news that came during it and that no pop-up showed
 -- slides out: one piece as usual, several as one summary (FeedLogic.afterFight).
 local function afterFight()
-  if not P.enabled or not P.bar or keepOpen() or #fightNews == 0 then fightNews = {}; return end
+  if not P.enabled or not P.bar or keepOpen() or #fightNews == 0 then
+    for _, c in ipairs(fightNews) do giveCard(c) end -- (from the crew tab: no row can show, so cards)
+    fightNews = {}
+    return
+  end
   local now = ns.now()
   for _, c in ipairs(fightNews) do
     local kind = POPUP_OF[c.kind]
@@ -829,11 +883,36 @@ local function afterFight()
   local act, e = FL.afterFight(fightNews, { inCombat = P.inCombat, sinceLogin = now - (loadedAt or now) })
   if act == "wait" then return end
   fightNews = {}
-  -- (the panel out or not on screen: nothing to slide out; the Activity tab has it all)
-  if act ~= "push" or not P.shown or P.curView == "full" then return end
+  -- (the panel out or not on screen: no row; at the top of the screen the Activity tab has it all, from the crew tab
+  -- each thing comes out as a card)
+  if act ~= "push" then return end
+  if not P.shown or P.curView == "full" then return giveCard(e) end
   P.bar:push(e, now)
   startBarTicker()
   requestRedraw()
+end
+
+-- A fight started (PLAYER_REGEN_DISABLED): no row slides out in a fight. At the top of the screen the queue is
+-- dropped, as before (each row had its card). From the crew tab the row out now and the ones waiting had no card, so
+-- they are kept for after the fight (copies of what was queued; a summary gives back its things).
+function P.fightStarted()
+  if not P.bar then return end
+  if not tabMode() then P.bar:clear(); return end
+  local shown, waiting = P.bar:current(), P.bar.queue
+  P.bar:clear()
+  local now = ns.now()
+  local function keep(e)
+    if e.kind == "fight" then
+      for _, c in ipairs(e.items or {}) do keep(c) end
+      return
+    end
+    if #fightNews >= FIGHT_MAX then return giveCard(e) end
+    local c = copyOf(e)
+    c.inScope, c.got, c.popup = true, c.got or now, nil
+    fightNews[#fightNews + 1] = c
+  end
+  if shown then keep(shown) end
+  for _, e in ipairs(waiting or {}) do keep(e) end
 end
 
 -- The fight ended (PLAYER_REGEN_ENABLED): its news comes AFTER_FIGHT seconds later.
@@ -938,9 +1017,11 @@ function Panel.isKeptOpen() return keepOpen() end
 -- The "keepOpen" setting changed (the switch, /tc mini, the key, a menu, the settings window or a reset).
 function Panel.keepOpenChanged()
   P.open = nil
+  for _, c in ipairs(fightNews) do giveCard(c) end -- (from the crew tab: kept for after a fight, never shown)
   fightNews = {}
   newsHeld, hoverSince = false, nil
-  if P.bar then P.bar:clear(); P.bar:clearMissed() end
+  dropRows()
+  if P.bar then P.bar:clearMissed() end
   flashAt = nil
   if P.root then
     P.applyMode()

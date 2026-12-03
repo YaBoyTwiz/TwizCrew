@@ -237,9 +237,16 @@ return {
     at_most_three_beside_the_tab_the_oldest_replaced = function(ns, A, W)
       ready(W)
       for i = 1, 5 do notice(ns, "Card " .. i) end
-      local cards = ns.Popups.cardsForTest()
-      A.eq(#cards, 3)
-      A.eq({ cards[1].text, cards[2].text, cards[3].text }, { "Card 3", "Card 4", "Card 5" })
+      local function texts()
+        local out = {}
+        for i, c in ipairs(ns.Popups.cardsForTest()) do out[i] = c.text end
+        return out
+      end
+      A.eq(texts(), { "Card 1", "Card 2", "Card 3" }, "three at once; a burst does not flash past")
+      A.eq(ns.Popups.pendingForTest(), 2, "the other two wait their turn")
+      run(W, ns, 1.6)
+      A.eq(texts(), { "Card 3", "Card 4", "Card 5" }, "after a moment out, the oldest are replaced, in order")
+      A.eq(ns.Popups.pendingForTest(), 0)
       -- switching from the top with more than three showing keeps the newest three
       ns.Modules.set("panel", "alerts", "top")
       for i = 6, 10 do notice(ns, "Card " .. i) end
@@ -248,6 +255,43 @@ return {
       ns.Popups.stepForTest()
       A.eq(ns.Popups.visibleCount(), 3)
       A.eq(ns.Popups.cardsForTest()[3].text, "Card 10")
+    end,
+
+    a_share_request_and_the_card_under_the_mouse_are_never_replaced = function(ns, A, W)
+      ready(W)
+      ns.Popups.questRequest("Frostie", "Wanted: Hogger")
+      ns.Popups.questAsk("Ginkan", "ask", 3, 1, "Kobold Camp Cleanup", function() end)
+      notice(ns, "Under the mouse", 12)
+      run(W, ns, 2)
+      mouse(ns.Popups.cardsForTest()[3].frame, true)
+      notice(ns, "Plain one")
+      run(W, ns, 3)
+      local t = {}
+      for i, c in ipairs(ns.Popups.cardsForTest()) do t[i] = c.text end
+      A.eq(t, { "Frostie asks you to share a quest", "Ginkan asks for 3 quests", "Under the mouse" },
+        "the cards that need a click and the hovered one stay")
+      A.eq(ns.Popups.pendingForTest(), 1, "the new one waits")
+      mouse(ns.Popups.cardsForTest()[3].frame, false)
+      run(W, ns, 1)
+      A.ok(visible(ns, "Plain one"), "it comes out when the mouse leaves")
+      A.ok(visible(ns, "Frostie asks you to share a quest"))
+      A.ok(visible(ns, "Ginkan asks for 3 quests"))
+      -- with a plain card among them, that one goes
+      notice(ns, "Another")
+      run(W, ns, 1.6)
+      A.ok(visible(ns, "Another")); A.no(visible(ns, "Plain one"))
+      A.ok(visible(ns, "Frostie asks you to share a quest"))
+    end,
+
+    a_sliding_card_takes_no_clicks = function(ns, A, W)
+      ready(W)
+      notice(ns, "Sliding", 5)
+      local f = ns.Popups.cardsForTest()[1].frame
+      A.eq(rawget(f, "tcMouse"), false, "no mouse while it slides out (it lies over the tab)")
+      run(W, ns, 0.3)
+      A.eq(rawget(f, "tcMouse"), true, "out: it takes the mouse")
+      run(W, ns, 5.1)
+      A.eq(rawget(f, "tcMouse"), false, "sliding back in: no mouse again")
     end,
 
     -------------------------------------------------------------------------------------------------- slide and hold
@@ -405,6 +449,159 @@ return {
       tc(W, "test ding"); W:advance(1)
       A.ok(visible(ns, "Testbuddy (test) reached level 13!"), "the Ding button still shows its pop-up")
       A.eq(ns.Panel.noticeForTest(), nil, "and no row (a fake is never congratulated)")
+    end,
+
+    a_fight_starting_keeps_the_rows_out_and_waiting_for_after_it = function(ns, A, W)
+      ready(W)
+      twoFriends(W, ns)
+      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
+      receive(W, ns, "Ginkan", "UPDATE", { tg = "DEAD", zn = "Westfall", sz = "" })
+      W:advance(2)
+      A.eq(ns.Panel.noticeForTest().kind, "levelup", "the level-up row is out")
+      A.eq(ns.Panel.barForTest():waiting(), 1, "the death waits behind it")
+      W.state.combat = true
+      W:fire("PLAYER_REGEN_DISABLED"); W:advance(5)
+      A.eq(ns.Panel.viewForTest(), "tab", "no row in the fight")
+      W.state.combat = false
+      W:fire("PLAYER_REGEN_ENABLED"); W:advance(3.3)
+      local e = ns.Panel.noticeForTest()
+      A.eq(e.kind, "fight", "after the fight, both come back")
+      A.eq(e.count, 2)
+      A.ok(ns.Panel.rowCheerShownForTest(1), "with the Congrats button")
+      A.eq(shown(ns, "reached level 13"), 0); A.eq(shown(ns, "Ginkan died"), 0, "and still no cards")
+      A.eq(ns.Log.errors(10), {})
+    end,
+
+    rows_the_tab_drops_come_out_as_cards = function(ns, A, W)
+      ready(W)
+      twoFriends(W, ns)
+      -- the panel opened by the mouse: what waited behind the row out is given as a card
+      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
+      receive(W, ns, "Ginkan", "UPDATE", { tg = "DEAD", zn = "Westfall", sz = "" })
+      W:advance(1)
+      local tab = ns.Panel.tabForTest()
+      mouse(tab, true); tab._scripts.OnEnter(tab)
+      W:advance(0.6)
+      A.eq(ns.Panel.viewForTest(), "full")
+      A.eq(shown(ns, "Ginkan died"), 1, "the waiting death: a card")
+      A.eq(shown(ns, "reached level 13"), 0, "the row that was out was seen")
+      mouse(tab, false); W:advance(2); ns.Panel.finishSlideForTest(); W:advance(15)
+      -- the panel hidden while a row is out and one waits: both as cards
+      receive(W, ns, "Frostie", "UPDATE", { lv = "14" })
+      receive(W, ns, "Ginkan", "UPDATE", { tg = "", zn = "Westfall", sz = "" })
+      W:advance(1)
+      receive(W, ns, "Ginkan", "UPDATE", { tg = "DEAD", zn = "Duskwood", sz = "" })
+      W:advance(1)
+      A.eq(ns.Panel.barForTest():waiting(), 1)
+      tc(W, "hide"); W:advance(0.5)
+      A.eq(shown(ns, "Frostie reached level 14"), 1, "the row out: a card")
+      A.eq(shown(ns, "Ginkan died in Duskwood"), 1, "the waiting one: a card")
+      A.ok(visible(ns, "Frostie reached level 14"))
+      tc(W, "show"); W:advance(1)
+      -- Keep open switched on in a fight: what was kept for after it comes as cards
+      W:advance(15)
+      W.state.combat = true
+      W:fire("PLAYER_REGEN_DISABLED")
+      receive(W, ns, "Frostie", "UPDATE", { lv = "15" })
+      W:advance(0.5)
+      A.eq(shown(ns, "reached level 15"), 0)
+      ns.Modules.set("panel", "keepOpen", true)
+      A.eq(shown(ns, "Frostie reached level 15"), 1, "a card, beside the panel")
+      A.eq(ns.Log.errors(10), {})
+    end,
+
+    a_full_queue_gives_its_dropped_news_a_card = function(ns, A)
+      local dropped = {}
+      local bar = ns.FeedLogic.newBar({ max = 2, onDrop = function(e) dropped[#dropped + 1] = e.who end })
+      for i = 1, 5 do bar:push({ kind = "levelup", who = "F" .. i }, 0) end
+      A.eq(dropped, { "F2", "F3" }, "the oldest waiting ones, told")
+      A.eq(bar:waiting(), 2)
+    end,
+
+    news_to_react_to_with_the_panel_out_or_hidden_in_a_fight_gets_its_card = function(ns, A, W)
+      ready(W)
+      twoFriends(W, ns)
+      local tab = ns.Panel.tabForTest()
+      mouse(tab, true); tab._scripts.OnEnter(tab)
+      W:advance(0.6)
+      A.eq(ns.Panel.viewForTest(), "full")
+      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
+      W:advance(1)
+      A.eq(shown(ns, "Frostie reached level 13"), 1, "the panel is out: the card (no row can slide out)")
+      mouse(tab, false); W:advance(3)
+      ns.Modules.set("panel", "hideInCombat", true)
+      W.state.combat = true
+      W:fire("PLAYER_REGEN_DISABLED"); W:advance(0.3)
+      receive(W, ns, "Frostie", "UPDATE", { lv = "14" })
+      W:advance(1)
+      A.eq(shown(ns, "Frostie reached level 14"), 1, "hidden in the fight: the card, from the screen edge")
+      W.state.combat = false
+      W:fire("PLAYER_REGEN_ENABLED"); W:advance(4)
+      A.eq(shown(ns, "Frostie reached level 14"), 1, "not again after the fight")
+      A.eq(ns.Panel.noticeForTest(), nil)
+    end,
+
+    a_level_up_after_my_congrats_is_still_said_once = function(ns, A, W)
+      ready(W)
+      twoFriends(W, ns)
+      ns.Panel._.cheered.Frostie = true -- (I congratulated Frostie on the last level)
+      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
+      W:advance(1)
+      A.eq(ns.Panel.noticeForTest().kind, "levelup", "the row")
+      A.eq(shown(ns, "reached level 13"), 0, "and no card")
+    end,
+
+    the_mouse_on_a_card_keeps_the_panel_and_the_row_still = function(ns, A, W)
+      ready(W)
+      twoFriends(W, ns)
+      local tab = ns.Panel.tabForTest()
+      mouse(tab, true); tab._scripts.OnEnter(tab)
+      W:advance(0.6); ns.Panel.finishSlideForTest()
+      notice(ns, "Crown stolen", 12)
+      run(W, ns, 0.3)
+      local f = ns.Popups.cardsForTest()[1].frame
+      mouse(tab, false); mouse(f, true)
+      run(W, ns, 3)
+      A.ok(ns.Panel.openForTest(), "the panel stays out while the mouse is on a card beyond it")
+      A.ok(select(2, ns.Popups.clipForTest():GetPoint(1)) == ns.Panel.holderForTest(), "the card did not move")
+      mouse(f, false)
+      run(W, ns, 1.3)
+      A.eq(ns.Panel.openForTest(), nil, "then it slides back as usual")
+      ns.Panel.finishSlideForTest(); run(W, ns, 13)
+      -- a news row and a card beyond it: the mouse on the card keeps the row
+      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
+      W:advance(0.3)
+      notice(ns, "Another", 30)
+      run(W, ns, 0.3)
+      f = ns.Popups.cardsForTest()[1].frame
+      mouse(f, true)
+      run(W, ns, 15)
+      A.eq(ns.Panel.viewForTest(), "peek", "the row stays while the mouse is on the card")
+      A.eq(ns.Panel.openForTest(), nil, "and the card never opens the panel")
+      mouse(f, false)
+      run(W, ns, 1)
+      A.eq(ns.Panel.viewForTest(), "tab")
+    end,
+
+    mocks_at_me_with_the_model_off_are_said_once = function(ns, A, W)
+      ready(W)
+      twoFriends(W, ns)
+      ns.Modules.set("roasts", "mockModel", false) -- (no 3D model: a roast card would show the words)
+      receive(W, ns, "Frostie", "MOCK", { t = "Twiz", x = "lol" })
+      W:advance(0.3)
+      A.eq(ns.Panel.noticeForTest().kind, "mock", "the row with Mock back")
+      A.eq(shown(ns, "Frostie: lol"), 0, "and no roast card")
+      W:advance(13)
+      ns.Modules.set("roasts", "mocks", false)
+      receive(W, ns, "Ginkan", "MOCK", { t = "Twiz", x = "Grats", k = "g" })
+      W:advance(0.3)
+      A.eq(shown(ns, "Ginkan congratulated you"), 1, "a congrats with no Mock back: one card")
+      A.eq(shown(ns, "Ginkan: Grats"), 0, "not a roast card as well")
+      -- a mock about someone else still shows as a roast card
+      ns.Modules.set("roasts", "mocks", true)
+      receive(W, ns, "Lurabe", "MOCK", { t = "Frostie", x = "haha" })
+      W:advance(0.3)
+      A.eq(shown(ns, "Lurabe: haha"), 1)
     end,
 
     cards_show_in_a_fight_and_nothing_is_said_twice_after = function(ns, A, W)

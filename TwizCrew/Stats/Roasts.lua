@@ -348,7 +348,9 @@ local function showMock(sender, f)
   text = ns.Util.safeText(sender) .. ": " .. ns.Util.safeText(text)
   shown[#shown + 1] = text
   if #shown > SHOWN_MAX then table.remove(shown, 1) end
-  if ns.Popups and ns.Popups.showRoast then ns.Popups.showRoast(text, ns.Config.ROAST_SECONDS) end
+  -- (aimed at me and already out of the crew tab as a row or a card: not a second time as a roast card)
+  local took = f.t and ns.wireIsMe(f.t) and ns.Panel and ns.Panel.tookAboutMe and ns.Panel.tookAboutMe(sender)
+  if not took and ns.Popups and ns.Popups.showRoast then ns.Popups.showRoast(text, ns.Config.ROAST_SECONDS) end
   if ns.Popups.soundOn("all") and type(PlaySound) == "function" and SOUNDKIT then PlaySound(SOUNDKIT.RAID_WARNING) end
   ns.Log.add("info", "mock shown from %s", sender)
 end

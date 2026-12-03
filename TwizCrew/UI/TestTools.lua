@@ -537,7 +537,8 @@ ns.Modules.register({
       .. "crew tab, or shows at the top: Where alerts appear), the line in Recent activity and, if you turned it on, "
       .. "the chat line. Press again to go offline and online again."),
     button("congratsIn", "Congrats from a friend", "Testbuddy congratulates you, the way a friend's Congrats button "
-      .. "does: your character cheers, and what was said slides out of the crew tab, shows in Recent activity and in chat."),
+      .. "does: your character cheers, and what was said comes out of the crew tab as a card (a real friend's comes as "
+      .. "their row with Mock back), shows in Recent activity and in chat."),
     button("layer", "Layer pop-up", "Testbuddy moves to the other layer: \"back on your layer\" or \"on a different "
       .. "layer\", taking turns. Clicking the pop-up invites nobody."),
     button("roast", "Roast pop-up", "An orange roast about Testbuddy, a different one each press. Roasts about the "

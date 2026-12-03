@@ -141,6 +141,42 @@ return {
       tr, alarm = L.runaway(tr, { c = 0, x = -130, y = 0 }, { c = 0, x = 10, y = 0 }, 10, opts)
       A.no(alarm, "you walked away, not them")
     end,
+    running_off_from_the_crew_tab_shows_exactly_one_thing = function(ns, A, W)
+      -- the real path (Find fires RUNNING_OFF for the tab and calls Popups.runaway; Find.alarmForTest fires only the
+      -- first), with the panel tucked and alerts from the crew tab (the default)
+      boot(W)
+      ns.Modules.set("panel", "keepOpen", false)
+      W:advance(40) -- (past the login quiet time)
+      group(W); friend(ns, W, "Frostie")
+      W.state.missing.UnitPosition = nil
+      local function runOff()
+        local before = #ns.Popups.shownForTest()
+        hear(ns, W, "Frostie", "POS", { c = "0", x = "-8990", y = "-1000" })
+        W:advance(2.5) -- (back next to us: a jump that big counts as a teleport for one look)
+        hear(ns, W, "Frostie", "POS", { c = "0", x = "-8925", y = "-1000" })
+        W:advance(1)
+        hear(ns, W, "Frostie", "POS", { c = "0", x = "-8860", y = "-1000" })
+        for _ = 1, 60 do -- (until the next look of the find module sees it)
+          if ns.Find.isRunningOff("Frostie") then break end
+          W:advance(0.1)
+        end
+        W:advance(0.6)
+        A.ok(ns.Find.isRunningOff("Frostie"), "running off")
+        local cards = 0
+        local shown = ns.Popups.shownForTest()
+        for i = before + 1, #shown do if shown[i]:find("running off", 1, true) then cards = cards + 1 end end
+        local row = ns.Panel.noticeForTest()
+        return cards, row and row.kind or nil
+      end
+      local cards, row = runOff()
+      A.eq({ cards, row }, { 1, nil }, "one card, no row")
+      W:advance(20) -- (the alarm runs out)
+      ns.Modules.setEnabled("popups", false)
+      cards, row = runOff()
+      A.eq({ cards, row }, { 0, "runaway" }, "pop-ups off: the row, so it still shows once")
+      A.eq(ns.Log.errors(10), {})
+    end,
+
     a_party_member_running_off_sets_off_the_alarm = function(ns, A, W)
       boot(W)
       group(W)

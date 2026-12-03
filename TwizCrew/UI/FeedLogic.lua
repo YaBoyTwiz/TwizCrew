@@ -364,7 +364,7 @@ end
 -- number's tooltip).
 -- opts: seconds (a piece of news stays), short (it stays only this long when several wait behind it), max (waiting at
 -- most; the oldest waiting one is dropped past that), lengths (optional fn(entry) -> len, busyLen: that entry's own
--- times, asked when it starts showing).
+-- times, asked when it starts showing), onDrop (optional fn(entry): told about a waiting entry dropped that way).
 local Bar = {}
 Bar.__index = Bar
 
@@ -372,6 +372,7 @@ function FeedLogic.newBar(opts)
   opts = opts or {}
   return setmetatable({
     seconds = opts.seconds or 6, short = opts.short or 3, max = opts.max or 8, lengths = opts.lengths,
+    onDrop = opts.onDrop,
     queue = {}, active = nil, missed = 0, missedList = {},
   }, Bar)
 end
@@ -415,7 +416,10 @@ function Bar:push(entry, now)
     return true, promoted
   end
   self.queue[#self.queue + 1] = entry
-  while #self.queue > self.max do table.remove(self.queue, 1) end
+  while #self.queue > self.max do
+    local gone = table.remove(self.queue, 1)
+    if self.onDrop then self.onDrop(gone) end
+  end
   return false, promoted
 end
 

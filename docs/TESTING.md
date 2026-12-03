@@ -430,9 +430,10 @@ buttons (`/tc` → **Try it out**, see "Test tools" above).
 
 1. **One ding on a real level-up (the riskiest).** Press **Copy of me**: a row "My copy (test)" appears. It is you,
    made from what your TwizCrew tells your crew, through the same code a friend's copy uses. Now play until you
-   level up for real. Right after the game's own level-up you should get **exactly one** pop-up near the top: "**My
-   copy (test) reached level N!**" (gold edge on the left) with a small line under it like "Only 47 to go." That is
-   what your friends will see. Tell Claude if there was none, or two, or one while only earning XP.
+   level up for real. Right after the game's own level-up you should get **exactly one** pop-up (beside the crew tab
+   since 2026-12-03; at the top with Where alerts appear on Top of the screen): "**My
+   copy (test) reached level N!**" (gold edge on the left) with a small line under it like "Only 47 to go." (Your
+   friends see your level-up as your row with a Congrats button instead.) Tell Claude if there was none, or two, or one while only earning XP.
    - Also press **Fake friends** and leave the game running for about 7 minutes: Testbuddy levels up by itself, and
      you should get exactly one "Testbuddy (test) reached level 13!".
    - **Ding** shows that pop-up at once, even right after you log in (normal pop-ups wait 30 seconds after login;
@@ -1081,7 +1082,8 @@ Most checks work alone with **Try it out** (`/tc test fake`, then `/tc test ding
    pop-up slides the panel out and it stays (about 6 seconds, or until your mouse has been on it and left). The tab sits on the side of
    the screen where your panel was, at about its height. Turning Keep open on puts the panel back exactly where it
    was. The note never comes again.
-9. **News and how long it stays.** With the panel tucked: **Friend comes online** slides out one row (the line
+9. **News and how long it stays** (set **Where alerts appear** to **Top of the screen** first: there every piece of
+   news is a row; with the default, From the crew tab, see "Alerts from the crew tab"). With the panel tucked: **Friend comes online** slides out one row (the line
    "Offbuddy (test) came online" in the title bar and the friend's row) for about 5 seconds, then back. **Ding**: the row has a **Congrats** button and stays about 12 seconds.
    **Death pop-up**: a **Mock** button, about 12 seconds. **Congrats from a friend**: a **Mock back** button, about 12
    seconds. **Layer pop-up**: "is on another layer" / "is back on your layer", about 5 seconds. With a friend: a new
@@ -1097,10 +1099,7 @@ Most checks work alone with **Try it out** (`/tc test fake`, then `/tc test ding
    whole panel. With Scale at 150%, drag the tab: it stays exactly where you drop it, it reaches the very top and
    the very bottom of the screen, and changing Scale does not move it. Set Scale back to 100%. Open the Hall of Shame tab on the slid-out panel: the panel grows wider (336) smoothly and nothing
    is cut off on the far side.
-12. **Pop-ups.** By default pop-ups show as before AND the news slides out of the tab. Turn **No pop-ups for news the
-   tab shows** on (Panel, Rarely needed): online, death, level-up, layer and running-off pop-ups stop while the panel is tucked and
-   news slides out; roasts, meet-ups, quest shares and the other notices still pop up. With Keep open on: pop-ups as
-   always.
+12. **Pop-ups.** Since 2026-12-03: "Alerts from the crew tab" below.
 13. **Hiding.** Hide during fights / in dungeons / when no crew is online hide the tab too. `/tc hide`: no tab;
    `/tc show`: back. Turn **Hide during fights** on, click the tab so the panel is out, start a fight: all gone. When
    the fight ends only the tab comes back (the panel does not slide out by itself).
@@ -1110,8 +1109,8 @@ Most checks work alone with **Try it out** (`/tc test fake`, then `/tc test ding
 15. **After a fight.** Ask a friend to mock you (or send a congrats) while you fight a mob, and to add a calendar
    note. Nothing slides out during the fight. About 3 seconds after the fight: "2 things happened in that fight" in
    the title bar with the friend's row and its **Mock back** button, for about 12 seconds. Only one thing: it slides
-   out as usual. Things whose pop-up you already saw in the fight (a level-up, a death) are not repeated. With
-   **Show news from the tab** off: nothing slides out after the fight. Die in a fight: it still comes after.
+   out as usual. Things whose pop-up you already saw in the fight are not repeated. Die in a fight: it still comes
+   after.
 16. **The Activity tab.** Slide the panel out: the bar under the header reads Crew, Hall of Shame, Activity,
    Calendar (maybe "Cal") and "?". Click **Activity**: the list of what happened (icon, line, "5m ago"), newest
    first, at the panel's normal width. Hover a line: the whole line and the clock time. The mouse wheel scrolls. With
@@ -1130,6 +1129,45 @@ Most checks work alone with **Try it out** (`/tc test fake`, then `/tc test ding
    **Keep open** switch bar under the title bar fades with the panel, but the update line, the news line and the
    Mock, Congrats and Share buttons stay solid even when the panel is faint (news and reactions are not
    see-through). News and an open panel are solid at once, never rising from faint.
+
+## Alerts from the crew tab (2026-12-03)
+
+Pop-ups now slide out of the crew tab, and the red number on the tab says what happened. Not tested in the game yet.
+No new files: a `/reload` is enough. Most checks work alone with **Try it out** (`/tc test fake`, then `/tc test
+ding`, `death`, `online`, `layer`, `roast`, `congrats in`). Riskiest first.
+
+1. **The slide.** With the panel tucked, press **Roast pop-up**: a card slides out sideways from the tab (about a fifth
+   of a second), away from the screen edge, stays about 5 seconds, then slides back into the tab. While it moves, no
+   part of it shows over the tab or between the tab and the screen edge, and nothing is left behind afterwards. If
+   cards just appear and vanish with no slide, tell Claude (no clipping: the fallback is "at once"). Nothing shows in
+   the middle or at the top of the screen any more.
+2. **Mouse.** Rest the mouse on a card: it stays out; move away: it slides back about half a second later. Clicking
+   a card still does what it did (an online card whispers, a layer card invites, a crown card opens the Hall of Shame
+   and slides the panel out). Resting the mouse on a card never slides the panel out; moving from the card onto the
+   tab does, as usual. Rest the mouse on the tab while a card slides out of it: the panel still opens after the
+   pause (if the hover feels broken while a card moves, tell Claude).
+3. **The red number.** Let a few things happen (online, ding, death), then rest the mouse on the red number: a
+   tooltip "Since you last looked" lists them, newest first ("Testbuddy (test) died", ...), at most 5 and "+N more",
+   and the panel does NOT slide out. Click the number: the panel opens on Activity. The tab's own tooltip lists them
+   too.
+4. **Row or card.** **Ding** and **Death pop-up** (a pretend friend): a card each (a pretend friend is never
+   congratulated). With a real friend: their level-up slides out as their row with **Congrats** and no card; their
+   death as their row with **Mock** and no card; a mock at you as their row with **Mock back**. Coming online, layer
+   changes, running off, a calendar note: a card each and no row. Nothing shows twice.
+5. **Stacking and places.** Press Roast, Ding, Layer and Roast quickly: three cards stack beside the tab, the
+   fourth replaces the oldest. Drag the tab near the bottom: they stack upward; to the right edge: they slide out to
+   the left; everything stays on screen. Rest the mouse so the panel slides out, then press a button: the card comes
+   out beyond the panel's outer edge and never covers it. Turn **Keep open** on: cards come out of the panel's side
+   away from the screen edge, from its top (drag the panel to the other half and try again). **Hide panel** (the
+   tab's menu): cards come from the screen edge where the tab was. `/tc show` to bring it back.
+6. **Fights.** In a fight a friend comes online: the card slides out at once. A friend levels up in the fight: no
+   card; about 3 seconds after the fight their row with Congrats slides out. Nothing from the fight is said twice.
+7. **See-through.** With **Fade when I'm not using it** below 100%, the faint tab turns solid while a card is out
+   and fades back about a second after the last one. Cards are never see-through.
+8. **The setting.** `/tc` Basics: **Where alerts appear**, From the crew tab (it should say so for you even if you
+   had changed the old switches) or Top of the screen. Top of the screen: cards at the top middle as before, fading
+   out, and news also slides out of the tab as a row. **Show news from the tab** and **No pop-ups for news the tab
+   shows** are gone from the Panel page.
 
 ## Server-side storage probes (2026-11-23)
 
@@ -1176,8 +1214,9 @@ Not tested in the game yet. No new files: a `/reload` is enough. Riskiest first.
    now says **Everything**; if you had chat lines off, **Off**; else **Important**. If you had a pop-up, level-up or
    roast sound on, **Sounds** says **All**; if you had the mock laugh or the awards show sound off, **Off**; else
    **Shows only**.
-2. **Basics.** `/tc`: eight controls (Keep the panel open, Panel size, Fade when I'm not using
-   it, Whose news I get, Pop-ups, News in my chat, Sounds, Mark me AFK when I stop playing), each with a grey line
+2. **Basics.** `/tc`: nine controls (Keep the panel open, Panel size, Fade when I'm not using
+   it, Whose news I get, Pop-ups, Where alerts appear (since 2026-12-03), News in my chat, Sounds, Mark me AFK when I
+   stop playing), each with a grey line
    under it. How to use TwizCrew and What's new are links at the top (the window's layout: "Themes and icons").
 3. **The other tabs.** Panel, Alerts, Fun, Find, More (no All, no Test). Each page ends with a **Rarely needed**
    heading. Each switch and slider still works and has an (i).

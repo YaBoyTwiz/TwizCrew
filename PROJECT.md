@@ -13,6 +13,18 @@ the owner's **guild**: copies talk through the guild and only guild members are 
 
 ## Where we are (started 2026-11-05, newest entry first; each entry carries its own date)
 
+- **Alerts come out of the crew tab (2026-12-03, owner: "one of the issues people dont like, the alerts currently pop
+  up in the middle of the screen and can block player views, also ... while its minimized players only see that they
+  have a notification, but it doesnt tell them anything until they hit the button. i think i would like alerts and
+  notifications to slide up from the crew tab, then slide back away, even when minimized"; approved the written
+  description: "yes build it"):** every pop-up card slides out sideways from the crew tab and back (up to three at
+  once, in fights too, beside the kept-open panel, or from the screen edge when the panel is hidden); resting the
+  mouse on the red number lists what happened; news to react to (Congrats, Mock, Mock back) is the friend's row only,
+  everything else a card only. "Show news from the tab" and "No pop-ups for news the tab shows" became one choice,
+  "Where alerts appear" (From the crew tab, the default for everyone; Top of the screen, the old way). On the branch
+  `pin-party`, **not released, not seen in the game; no new addon files (a `/reload` is enough; `RESTART_SINCE`
+  stays).** Details: section "The crew tab (2026-11-23)", "Alerts from the tab"; checks: `docs/TESTING.md`, "Alerts
+  from the crew tab".
 - **v0.4.3 released (2026-11-24, owner: "release it"):** colours and marks in a friend's quests, the key line and
   the counts per heading. Released without an in-game try and without a separate review. No files added, so
   `RESTART_SINCE` stays 0.4.2.
@@ -793,8 +805,9 @@ The owner read "Your time zone: UTC-6" as "it thinks I am on UTC" (he is on Cent
   window is 500 wide (was 380, for the longer headings) and one line taller (the key). **Claude's calls:** the owner
   heard "a small crossed circle" for can't; the game has no crossed circle that surely exists in Classic, so it is the
   ready-check cross. "Two small shields" is a vanilla shield item icon drawn twice, 13 pixels each.
-- **Known limit:** at most 5 pop-ups show at once; a new one pushes out the oldest, so an ask's pop-up can be pushed out
-  by a burst of other pop-ups (left as it is; the asker then hears "No answer").
+- **Known limit:** at most 3 pop-ups show at once beside the crew tab (5 at the top of the screen); a new one pushes
+  out the oldest, so an ask's pop-up can be pushed out by a burst of other pop-ups (left as it is; the asker then
+  hears "No answer").
 
 ## While you were away and the welcome card (2026-11-23)
 
@@ -895,8 +908,10 @@ visible": a clearly labelled switch, not a small icon.
   has left the tab once). A click on a stolen-crown pop-up or on a crown line of the "While you were away" card
   opens the Hall of Shame and, while tucked, slides the panel out ("note" open: stays at least about 6 s). Opening it
   counts what was missed as seen and hides the tab's tooltip.
-- **News:** one row slides out (the news line in the title bar and that friend's row; a calendar note has no row),
-  then back. Plain news stays 5 s (`PanelLogic.NEWS_SECONDS`; the `peekSeconds` setting is gone since 2026-11-23): came online, died, levelled up, other layer / back on
+- **News:** with "Where alerts appear" on **From the crew tab** (the default since 2026-12-03, see "Alerts from the
+  tab" below) only news to react to comes out as a row; everything else is a pop-up card. On **Top of the screen**
+  every piece of news slides out as a row, as described here. One row slides out (the news line in the title bar and
+  that friend's row; a calendar note has no row), then back. Plain news stays 5 s (`PanelLogic.NEWS_SECONDS`; the `peekSeconds` setting is gone since 2026-11-23): came online, died, levelled up, other layer / back on
   my layer, ran off, a new calendar note (or an answer on mine). News whose row shows a button stays
   `PanelLogic.REACT_SECONDS` (12): Congrats after a level-up, Mock after a death, **Mock back** on a mock or congrats
   aimed at me (decided by `PanelLogic.newsReactable` from `Roasts.canCheer` / `canMock`, the same rules the row's
@@ -909,17 +924,18 @@ visible": a clearly labelled switch, not a small icon.
   "back"; calendar news is said once per sync (`CALENDAR_NEWS` from Calendar/Notes.lua); none of it in the first 30 s
   after login (counted from login, not from when the files were read: a long loading screen does not eat it).
 - **After a fight** (owner, 2026-11-23: "is there any way to batch it to show stuff when the fight is over"): in a
-  fight news is only counted (and pop-ups show, even with "Show news on the tab"). About 3 s after the fight ends (not
+  fight no row slides out; the news is counted (and pop-up cards show). About 3 s after the fight ends (not
   in a new fight: then it waits for that one's end too, and the news of both fights goes together), the news that
   came in the fight, was in scope and was not already shown by a pop-up (`Popups.shownSince`) slides out: one piece
   as usual (its button and the 12 s rule); two or more as ONE summary: the title line "3 things happened in that
   fight", and either the row of the first one with a button (Congrats, Mock, Mock back) or, when none has one, the
   note line under the title naming two in short form ("Frostie died · Irek reached 28 +1 more"). The summary stays
-  12 s; a click on its line opens the panel on the Activity tab. Not with "Slide out news" off (the count is as
-  before), not in the 3 s after login; a fight that ends with my death still shows it. The rule:
-  `FeedLogic.afterFight` (short forms `FeedLogic.shortLine`). Because pop-ups show in fights, deaths, level-ups,
-  online and layer news (whose pop-up switches must be on for the tab to take them) mostly had their pop-up already:
-  the summary is mainly mocks and congrats aimed at me, calendar notes and running off with pop-ups off.
+  12 s; a click on its line opens the panel on the Activity tab. Not in the 3 s after login; a fight that ends with my
+  death still shows it. The rule: `FeedLogic.afterFight` (short forms `FeedLogic.shortLine`). Nothing is said twice:
+  From the crew tab, only news that would be a row is kept for after the fight (news to react to, whose card was left
+  out in the fight; running off with the pop-ups module off); everything else had its card in the fight. On Top of the
+  screen all news is kept, and what a pop-up already showed is left out (`Popups.shownSince`), so the summary is
+  mainly mocks and congrats aimed at me, calendar notes and running off with pop-ups off.
 - **Activity tab** (owner, 2026-11-23: "is there an activity tab"): a third panel tab after "Crew" and "Hall of Shame"
   (the bar: Crew, Hall of Shame while stats is on, Activity while the activity module is on, the Calendar button while
   calendar is on, then "?"; it shows whenever it holds more than Crew). It lists the Recent window's entries at the
@@ -927,13 +943,20 @@ visible": a clearly labelled switch, not a small icon.
   time; `Recent.entries`, `Recent.newRow`, `Recent.fillRow` serve both), the mouse wheel scrolls, "Scroll for more
   (1-10 of N)" under it, "Nothing has happened yet." when empty. The label counts entries added since the Activity tab
   or the Recent window was last looked at ("Activity (3)"; only what "Tell me about" covers; session only). Opening
-  it clears that count and the tab's missed number. The red number on the crew tab (a button now) opens the panel
-  straight on Activity, so does a click on the after-fight summary; a click on the tab body keeps the last tab. When
+  it clears that count and the tab's missed number. A click on the red number on the crew tab (a button) opens the
+  panel straight on Activity, so does a click on the after-fight summary; a click on the tab body keeps the last tab. When
   the bar is too narrow the words shorten in this order: "Cal", "Act", the "?" goes, "Shame". The Recent window,
   `/tc recent` and the menu entries stay.
 - **The tab's marks:** unseen news: a soft gold glow (a brighter flash when it arrives) and a red number; a party
   member or pinned friend DEAD: a small red skull mark; on OTHER LAYER: a portal mark in the layer tag's colour; an
-  update waiting: the gold "!".
+  update waiting: the gold "!". **The red number says what happened (2026-12-03):** the mouse resting on it shows its
+  own tooltip, "Since you last looked", the last things missed in short form (`FeedLogic.shortLine`: "Frostie died",
+  "Irek reached 28", names in class colour), newest first, at most 5 (`MISSED_LINES`), then "+N more", and "Click the
+  number to see it all on the Activity tab." (`Help.TIPS.missed`). The mouse on the number never counts as resting on
+  the tab (no hover-open; it sits on the tab's corner, so the tab's own hover check leaves it out:
+  `mouseOnBadge`); it does keep the tab solid. The tab's own tooltip lists the same lines under "N things happened
+  since you last looked". The queue keeps the last 20 missed entries for it (`Bar:addMissed(e)`, `missedList`; cleared
+  with the count).
 - **Keep open** (`keepOpen`, default off): a wide switch right under the header, "Keep open: OFF" (dim) / "Keep open:
   ON" (gold, lit with a check mark), "Keep: OFF/ON" in Tiny rows, tip from `Help.TIPS.keepOpen`. On: the panel is the
   old ordinary window (drag anywhere, saved position, fade, grow direction, lock), the tab is hidden. Also `/tc mini`
@@ -947,7 +970,8 @@ visible": a clearly labelled switch, not a small icon.
   "How much to fade" (`fadeOut`, `fadeAlpha`, Keep open only). Solid (1) while: the mouse is on the tab, the panel or
   the holder (the same focus check as hover); the panel is out (hover, click, the note) or sliding; news is showing
   or the tab flashes for new news; a menu opened from the panel or tab is open; the tab or the kept-open panel is
-  being dragged. To solid in 0.2 s; back to idle 1 s after the last reason ended, over 0.4 s. The rules are
+  being dragged; a pop-up card is out ("From the crew tab", also beside the kept-open panel: `Popups.cardsOut`). To
+  solid in 0.2 s; back to idle 1 s after the last reason ended, over 0.4 s. The rules are
   `PanelLogic.seeTarget` / `seeStep`; the work is in `UI/PanelTab.lua` (the 0.1 s ticker decides the target, a frame's
   OnUpdate smooths the fade and runs only while it moves). The ticker stops when settled. A kept-open panel has no tab
   to wake the ticker, so it polls the mouse (an OnUpdate, 10 times a second) while it is see-through. The update "!"
@@ -957,9 +981,8 @@ visible": a clearly labelled switch, not a small icon.
   Mock, Congrats and Share buttons (news and reactions are not see-through). The Keep open switch bar fades with the
   panel. Old saved `fadeOut` / `fadeAlpha` are deleted once at the tab migration (no value is mapped; everyone gets
   40%).
-- **Pop-ups:** they show as before, and the news slides out of the tab too. "Show news on the tab, not as pop-ups"
-  (`barInstead`, default off) stops the online, death, level-up, layer and running-off pop-ups while the panel is
-  tucked, the tab is on screen and news slides out, never in a fight (nothing slides out then, so the pop-up shows).
+- **Pop-ups:** see "Alerts from the tab" below: one choice, "Where alerts appear" (`alerts`), says whether they come
+  out of the tab (the default) or show at the top of the screen as before.
 - Hide during fights / in dungeons / when no crew is online and `/tc hide` hide the tab too. Hiding closes a panel
   that was out: it comes back as the tab.
 
@@ -981,8 +1004,9 @@ pulse (no ticker running for it), the tab scaled with the Scale setting, "Keep o
 tack icon (the owner's later word).
 
 **How the old settings map.** `minimized` is gone (deleted from saved settings once); everyone gets the tab, whatever
-it was. `peek` is "Slide out news", `peekSeconds` "How long news stays out". `barHover` is "Open when my mouse rests on
-the tab", default **on**. `barInstead` keeps its meaning ("Show news on the tab, not as pop-ups"). Grow direction
+it was. `peek` was "Slide out news", `peekSeconds` "How long news stays out" (both gone; see "Alerts from the tab").
+`barHover` is "Open when my mouse rests on the tab", default **on**. `barInstead` ("Show news on the tab, not as
+pop-ups") is gone too (2026-12-03). Grow direction
 and lock apply to Keep open mode (their help says so); lock also locks the tab. The old fade settings are gone:
 "See-through when idle" applies to the tab and the kept-open panel. Saved settings hold every default
 (`DB.init` merges them in), so a changed default never reaches an existing user by itself: the first run of this
@@ -996,11 +1020,64 @@ top of the panel." Clicking the pop-up opens the panel (`openTab("note")`): it s
 tab or the panel and left, or at least 6 s. A new install gets the tab and no note.
 
 **Files.** `UI/PanelTab.lua` (was `UI/PanelMini.lua`): the tab, the holder and the slide, the ticker, hover and click,
-the news queue and its kinds, pop-up suppression, Keep open. `UI/PanelLogic.lua`: view, hoverOpens, tabCount,
+the news queue and its kinds, row or card (`Panel.onFeed`), which pop-ups give way to a row (`Panel.suppressesPopup`),
+where the cards hang (`Panel.alertPlace`), the red number's tooltip, Keep open. `UI/Popups.lua`: the cards, their clip
+frame and slide; `UI/PopupLogic.lua`: `place`, `cardOut`, `mode`. `UI/PanelLogic.lua`: view, hoverOpens, tabCount,
 clampTabY, tabSnap, tabFromPosition, tabMarks, newsReactable, newsSeconds, slideWidth, keepLabel, keepSwitchText.
-`UI/FeedLogic.lua`: newsEntry, the queue's per-entry lengths (`lengths`), `endAfter`, `has`, afterFight, shortLine.
+`UI/FeedLogic.lua`: newsEntry, the queue's per-entry lengths (`lengths`), `endAfter`, `has`, afterFight, shortLine,
+newsRoute, suppressesPopup, missedLines.
 `UI/Recent.lua`: the rows and entries the Activity tab shares with the Recent window. `UI/Panel.lua`: the Activity tab. Tests: `tests/test_tab.lua`
-(was `tests/test_minimize.lua`).
+(was `tests/test_minimize.lua`; it runs on Top of the screen, where all news is a row) and `tests/test_alerts.lua`
+(the cards from the tab, the red number, the switch-over).
+
+**Alerts from the tab (2026-12-03).** The owner: "one of the issues people dont like, the alerts currently pop up in
+the middle of the screen and can block player views, also ... while its minimized players only see that they have a
+notification, but it doesnt tell them anything until they hit the button. i think i would like alerts and
+notifications to slide up from the crew tab, then slide back away, even when minimized." He approved ("yes build it")
+the written description; what was built:
+- **One choice, "Where alerts appear"** (`panel.alerts`, Basics under News, right after the Pop-ups switch; grey line
+  `Help.SETTING_LINES["panel:alerts"]`): **From the crew tab** (`"tab"`, the default for everyone) or **Top of the
+  screen** (`"top"`: the cards at the top middle exactly as before, fading out, up to `POPUP_MAX` (5), and every piece
+  of news also slides out of the tab as a row, i.e. the old default of `peek` on and `barInstead` off). It replaced
+  `peek` ("Show news from the tab") and `barInstead` ("No pop-ups for news the tab shows"). Saved data: once per
+  account (`db.alertsSince`) `alerts` is set to `"tab"` whatever the two old switches were, and both keys are in
+  `DB.REMOVED_KEYS` (deleted at every start). The setting is the panel's, read by Popups even while the panel is off.
+- **Row or card (From the crew tab):** news the player can react to (a level-up with Congrats, a death with Mock, a
+  mock or congrats aimed at me with Mock back: `PanelLogic.newsReactable`) slides out as the friend's row with its
+  button, as before, and its pop-up is not made (`Panel.suppressesPopup`: only while the panel is tucked, the tab is on
+  screen, the whole panel is not out and the activity feed records it; in a fight too, the row then comes after the
+  fight). Everything else is a card only, no row (`FeedLogic.newsRoute`): online, plain deaths and level-ups, layer
+  changes, running off come as the pop-ups module's own cards (their switches as before); news no pop-up covered (a
+  calendar note or an answer on mine, a mock or congrats aimed at me with no Mock button to answer) gets a card the tab
+  asks for (`Popups.news`: the news line, a click opens the calendar or the recent activity list, 5 s). Everything is
+  still counted for the red number. When no row can show (kept open, the panel out or hidden, the activity list off)
+  news to react to gets its card. A pretend friend (test tools) is never congratulated or mocked, so its news always
+  gets its card: the test buttons still show their pop-ups. Running off with the pop-ups module off still slides out
+  as a row (it would show nothing else).
+- **Where the cards hang** (`PopupLogic.place`, `Panel.alertPlace`): beside the tab on the side away from the screen
+  edge; the stack grows downward from the tab's top while the tab's middle is in the top half of the screen, else
+  upward from its bottom. **While the panel (or a news row) is slid out, the cards hang beyond the holder's outer
+  edge, from its top** (Claude's rule: the simplest one that never covers the panel; they move out with the slide
+  and back beside the tab when it is in). Kept open: beside the panel, from its top, on the side away from the screen
+  edge it is nearer to (its middle in the right half: left of it). Panel not on screen (Hide panel, its module off, a
+  hide rule such as fights or dungeons): from the screen edge where the tab would be (the saved `tabSide` and `tabY`
+  at the panel's Scale). The cards hang in a clip frame (`TwizCrewAlertHolder`, 360 x 158, FULLSCREEN_DIALOG, clamped
+  to the screen) whose inner edge touches the tab, holder, panel or screen edge, so a card is never seen on the
+  screen-edge side of it.
+- **The slide:** each card starts behind that inner edge and slides out over 0.18 s (eased like the panel), stays
+  its usual time (5 s, roasts their own, shares 20 s, notices 12 s) and slides back in over the last 0.18 s of it
+  (it used to fade over its last 0.5 s; the total time is the same), then closes (beside the tab every card closes
+  itself in its OnUpdate, so none is left behind the tab). The offset comes from `PopupLogic.cardOut`, set by the
+  card's OnUpdate (every 0.01 s while it moves, 0.05 s otherwise). Without `SetClipsChildren` the cards show and go
+  at once. **Up to 3** (`TAB_MAX`) stack beside the tab, 4 apart; one more replaces the oldest visible (the old rule
+  with 3). Cards are always solid. The mouse on a card keeps it out; it slides back 0.6 s after the mouse leaves
+  (Claude's call: the same 0.6 s as a news row; the mouse on the tab or holder behind a sliding card does not count).
+  A click does what it did. The mouse on a card never counts as hovering the tab (the cards hang from the screen, not
+  from the tab); moving from a card onto the tab works as usual. Plain frames: creating, moving and showing them in a
+  fight is fine. In a fight they slide out like any other time.
+- **Unchanged:** sounds, durations, the per-kind switches, the login quiet time, `Popups.shownSince`, the test window's
+  sample pop-ups (now beside the tab), every caller (roasts, quest shares and asks, the quest heads-up, meet-ups,
+  running off, stolen crowns, new members, the tab's one-time note).
 
 **Only the game can tell:** whether `SetClipsChildren` exists and clips on Forever (and so whether the slide shows or
 it pops at once); whether the slide looks smooth and the holder's clamp keeps a tall panel on screen near the bottom
@@ -1011,7 +1088,12 @@ whether `GetMouseFoci` / `GetMouseFocus` exist on Forever and name the tab and t
 them (if not, hover would never open: tell Claude); whether "C R E W" on four lines and the number fit
 and read well, and the marks, badge and "!" beside the tab look right; whether the Keep open switch reads as a switch
 at a glance; whether the right-edge tooltips and menus land toward the middle; whether re-parenting the panel between
-the holder and the screen (Keep open on and off) leaves it in the right place; the one-time note's timing.
+the holder and the screen (Keep open on and off) leaves it in the right place; the one-time note's timing. For the
+cards from the tab (2026-12-03): whether they slide out from under the tab cleanly (clipped at its edge, not seen
+over the tab or past the screen edge); whether a clipped card still catches the mouse while it slides under the tab
+(it would take the mouse from the tab for 0.18 s); whether a card's tooltip lands well near the edge; whether the
+stack stays on screen near the top and bottom and beside a kept-open panel near a screen edge (the clamp may push it
+over the panel when there is no room); whether the red number's tooltip shows instead of the panel sliding out.
 
 ## Simpler settings (2026-11-23)
 
@@ -1025,11 +1107,13 @@ always shows (v0.1.13) and the "Me: ..." entries on every friend's menu (2026-11
 lists, 15 test buttons and 6 rows that were only notes ("always on", "coming later"); Basics had 22 controls, the
 Advanced Panel page 53 rows. After: 59 choices (47 settings and 12 part switches), 5 buttons (How to use, What's
 new, My mocks, Tell crew to update, Try it out...) and the crew versions list; Basics has 8 controls and the two help
-buttons; the longest page (Panel) 21 rows.
+buttons; the longest page (Panel) 21 rows. **Since 2026-12-03:** 58 choices (46 settings and 12 part switches);
+Basics 9 controls (Where alerts appear added); Panel 19 rows (Show news from the tab and No pop-ups for news the tab
+shows merged into it).
 
 **The window now** (`UI/Settings.lua`: `BASICS` and `SUBTABS` are lists of items; a module no page names lands at the
-end of More). Basics: Keep the panel open, Panel size, Fade when I'm not using it, Whose news I get, Pop-ups, News in
-my chat, Sounds, Mark me AFK when I stop playing (How to use TwizCrew and What's new are links at the top since the
+end of More). Basics: Keep the panel open, Panel size, Fade when I'm not using it, Whose news I get, Pop-ups, Where
+alerts appear (since 2026-12-03), News in my chat, Sounds, Mark me AFK when I stop playing (How to use TwizCrew and What's new are links at the top since the
 themes). The other pages: Panel, Alerts, Fun, Find, More (the old All and Test sub-tabs are gone); each ends with a
 "Rarely needed" heading. Since the new layout every setting is on exactly one page (see "Themes and icons").
 The "always on" and "coming later" rows are gone (Pokes and Group races stay registered, unseen).
@@ -1075,7 +1159,8 @@ shows only while there is something new ("New in vX!"); the title, the wrench me
 time. Renamed: Activity tags -> Tags on rows, Layer tracker -> Other-layer warnings, Activity feed -> Activity list,
 Stats & Hall of Shame -> Hall of Shame, Update reminders -> Remind me to update, plus plainer labels (Whose news I
 get, Panel size, Background darkness, Fade when I'm not using it, Order, Show news from the tab, Open on
-mouse-over, No pop-ups for news the tab shows, Mark me AFK when I stop playing, Let the crew roast me, Mock button,
+mouse-over, No pop-ups for news the tab shows (those two merged into Where alerts appear on 2026-12-03), Mark me AFK
+when I stop playing, Let the crew roast me, Mock button,
 Show the mocker's character, Award titles under names, Watch the crew's awards show, Count my steps). New tip texts
 are in `UI/Help.lua` (`sounds`, `chatNews`); the other (i) texts stay with their settings.
 

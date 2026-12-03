@@ -123,6 +123,7 @@ end
 -- "From the crew tab": the clip hangs from the tab (or the holder, the kept-open panel, the screen edge) on the side
 -- away from the screen edge; each card sits in it at its place in the stack, as far out as its slide says.
 local function layoutTab(list, now)
+  if #list == 0 then anchorFrame = nil; return end
   local c = getClip()
   local p = placeNow()
   local right = p.side == "right"

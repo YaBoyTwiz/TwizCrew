@@ -1,7 +1,14 @@
--- Small pop-ups near the top centre for layer changes, deaths, friends' level-ups and friends coming online
--- (module "popups").
+-- Small pop-up cards for layer changes, deaths, friends' level-ups and friends coming online (module "popups").
 -- Rules about what shows and when live in PopupLogic; this file only owns the frames.
--- When more than POPUP_MAX pop-ups are due at once, the oldest visible one is replaced (nothing is queued).
+-- Where they show: the panel's setting "Where alerts appear" (`alerts`). "From the crew tab" (the default since
+-- 2026-12-03): each card slides out sideways from the crew tab, stays its time, then slides back in; up to TAB_MAX stack
+-- beside the tab (beyond the panel when it is slid out, beside the kept-open panel, or from the screen edge where the
+-- tab would be when the panel is hidden: PopupLogic.place, Panel.alertPlace). The cards hang in a clip frame
+-- (TwizCrewAlertHolder) whose inner edge touches the tab, so a card is never seen on the screen-edge side of it; each
+-- card's offset inside it is eased by its OnUpdate (PopupLogic.cardOut). Without SetClipsChildren they show at once.
+-- The mouse on a card keeps it out. "Top of the screen": the old place, near the top centre, fading out.
+-- When more are due than fit (TAB_MAX beside the tab, POPUP_MAX at the top), the oldest visible one is replaced
+-- (nothing is queued).
 -- Roasts (Popups.showRoast, called by the roasts module) use the same frames and work even while this module is off.
 local _, ns = ...
 
@@ -13,8 +20,15 @@ local TICK, FADE = 0.5, 0.5
 local FADE_STEP = 0.05 -- how often a pop-up checks its fade (seconds)
 local WIDTH, HEIGHT, GAP, TOP = 270, 50, 4, -120
 local ROAST_WIDTH = 360 -- roast lines are longer; the title wraps onto a second line when needed
+local TAB_MAX = 3          -- cards beside the crew tab at once
+local SLIDE = 0.18         -- a card slides out (and back in) this long, like the panel
+local SLIDE_STEP = 0.01    -- how often a sliding card moves (seconds)
+local HOLD_GRACE = 0.6     -- a card the mouse was on stays this long after the mouse leaves
+local CLIP_W, CLIP_H = ROAST_WIDTH, TAB_MAX * HEIGHT + (TAB_MAX - 1) * GAP
 local EDGE = { layer_diff = "b3261e", layer_same = "3fd34a", death = "888888", roast = "c46a00", levelup = "ffd100",
-  meet = "3fa9f5", online = "33cc66", qshare = "f0c040", runaway = "ff3030", notice = "8a6cff" }
+  meet = "3fa9f5", online = "33cc66", qshare = "f0c040", runaway = "ff3030", notice = "8a6cff", news = "ffd100" }
+-- the cards that close themselves (they show while this module is off too, so its ticker may not run)
+local OWN = { roast = true, qshare = true, qmulti = true, notice = true, news = true }
 local QSHARE_SECONDS = 20 -- a quest share request stays this long (it needs a click)
 local RELOG = 120 -- seconds: back online sooner than this (a /reload, a quick relog) is not news
 local SECONDS = 5 -- how long a pop-up stays before it fades
@@ -46,8 +60,25 @@ local announced, sameSince = {}, {}
 local offlineAt = {} -- name -> when they went offline this session (a quick /reload gets no "online" pop-up)
 local history = {}   -- texts of the last pop-ups shown (test hook)
 local shownAt = {}   -- kind -> name -> when its pop-up was last shown (the crew tab's after-fight news leaves those out)
+local clip           -- TwizCrewAlertHolder: the cards hang in it beside the tab ("From the crew tab")
+local clips = false  -- it clips its children (SetClipsChildren exists): the cards slide; else they show at once
+local anchorFrame    -- what the stack hangs from now (the tab, the holder, the kept-open panel; nil: the screen edge)
+local placeKey       -- that placement as text, to notice a change (the panel slid out, the tab was dragged...)
+
+local Popups = {}
+ns.Popups = Popups
 
 local function setting(key) return ns.Modules.setting(FEATURE, key) end
+
+-- "From the crew tab" (true) or "Top of the screen" (the panel's setting; read even while the panel is off).
+local function onTab() return ns.PopupLogic.mode(ns.Modules.setting("panel", "alerts")) == "tab" end
+local function slideTime() return clips and SLIDE or 0 end
+
+local function over(frame)
+  if not frame or not frame.IsMouseOver then return false end
+  local ok, yes = pcall(frame.IsMouseOver, frame)
+  return ok and yes == true
+end
 
 local function colorName(name)
   local safe = ns.Util.safeText(tostring(name))
@@ -67,8 +98,74 @@ local function visibleFrames()
   return list
 end
 
-local function layout()
-  for i, f in ipairs(visibleFrames()) do
+local function getClip()
+  if clip then return clip end
+  clip = CreateFrame("Frame", "TwizCrewAlertHolder", UIParent)
+  clip:SetFrameStrata("FULLSCREEN_DIALOG")
+  clip:SetSize(CLIP_W, CLIP_H)
+  if clip.SetClampedToScreen then clip:SetClampedToScreen(true) end
+  if clip.SetClipsChildren then clip:SetClipsChildren(true); clips = true end
+  return clip
+end
+
+-- Where the stack goes now (Panel.alertPlace; without the panel's file: the left screen edge).
+local function placeNow()
+  local p = ns.Panel and ns.Panel.alertPlace and ns.Panel.alertPlace() or nil
+  if type(p) ~= "table" then p = { how = "edge", side = "left", down = true, top = 143, bottom = 57 } end
+  return p
+end
+
+local function keyOf(p)
+  return table.concat({ tostring(p.how), tostring(p.side), tostring(p.down), tostring(p.frame),
+    tostring(p.top), tostring(p.bottom) }, ":")
+end
+
+-- "From the crew tab": the clip hangs from the tab (or the holder, the kept-open panel, the screen edge) on the side
+-- away from the screen edge; each card sits in it at its place in the stack, as far out as its slide says.
+local function layoutTab(list, now)
+  local c = getClip()
+  local p = placeNow()
+  local right = p.side == "right"
+  local h, opp = right and "RIGHT" or "LEFT", right and "LEFT" or "RIGHT"
+  local v = p.down and "TOP" or "BOTTOM"
+  local key = keyOf(p)
+  if key ~= placeKey then
+    placeKey = key
+    c:ClearAllPoints()
+    if p.frame then
+      c:SetPoint(v .. h, p.frame, v .. opp, 0, 0)
+    else
+      c:SetPoint(v .. h, UIParent, h, 0, (p.down and tonumber(p.top) or tonumber(p.bottom)) or 0)
+    end
+  end
+  anchorFrame = p.frame
+  c:Show()
+  for i, f in ipairs(list) do
+    if f:GetParent() ~= c then f:SetParent(c); f:SetFrameStrata("FULLSCREEN_DIALOG") end
+    local out = ns.PopupLogic.cardOut(f.tcShownAt, f.tcExpires, now, slideTime())
+    local x = (1 - out) * (tonumber(f:GetWidth()) or WIDTH)
+    local y = (i - 1) * (HEIGHT + GAP)
+    f:SetAlpha(1) -- (cards are never see-through)
+    f:ClearAllPoints()
+    f:SetPoint(v .. h, c, v .. h, right and x or -x, p.down and -y or y)
+  end
+end
+
+local function layout(now)
+  now = now or ns.now()
+  local list = visibleFrames()
+  if onTab() then
+    -- (more than fit beside the tab, after a switch from the top: the oldest go)
+    while #list > TAB_MAX do
+      local f = table.remove(list, 1)
+      f.tcShown, f.tcPopup = false, nil
+      f:Hide()
+    end
+    return layoutTab(list, now)
+  end
+  placeKey = nil
+  for i, f in ipairs(list) do
+    if f:GetParent() ~= UIParent then f:SetParent(UIParent); f:SetFrameStrata("FULLSCREEN_DIALOG") end
     f:ClearAllPoints()
     f:SetPoint("TOP", UIParent, "TOP", 0, TOP - (i - 1) * (HEIGHT + GAP))
   end
@@ -125,6 +222,9 @@ local function click(f)
     ns.Quest.shareFor(p.names[1], p.title)
   elseif p.kind == "qmulti" and type(p.onClick) == "function" then
     ns.Log.safe("quest", p.onClick)
+  elseif p.kind == "news" then -- (what the news line on the tab did: the calendar, else the recent activity list)
+    if (p.news == "calnote" or p.news == "calreply") and ns.Calendar then ns.Calendar.open()
+    elseif ns.Recent then ns.Recent.open() end
   elseif p.kind == "levelup" or (p.kind == "online" and #p.names == 1) then
     act(p.kind, p.names[1])
   end
@@ -163,38 +263,58 @@ local function newFrame()
     local p = self.tcPopup
     return select(2, ns.Help.tip(p and p.kind == "levelup" and "popupLevelup" or "popupOnline"))
   end, FEATURE)
-  -- Only the fade is smooth; showing and hiding is decided by the ticker. A roast, a share or a notice closes
-  -- itself here once its time is over, so it also goes away while this module (and its ticker) is off.
+  -- Only the fade (at the top) or the slide (from the tab) is smooth; showing and hiding is decided by the ticker. A
+  -- roast, a share, a notice or a news card closes itself here once its time is over, so it also goes away while this
+  -- module (and its ticker) is off; beside the tab every card does (no card left behind the tab to catch a click).
   -- (the raw handler only adds up the time; the safe wrapper runs once per step)
   local waited = 0
   f:SetScript("OnUpdate", function(self, elapsed)
     waited = waited + (tonumber(elapsed) or 0)
-    if waited < FADE_STEP then return end
+    if waited < (rawget(self, "tcMoving") and SLIDE_STEP or FADE_STEP) then return end
     waited = 0
-    ns.Log.safe(FEATURE, function()
-      if not self.tcShown then return end
-      local left = self.tcExpires - ns.now()
-      local own = self.tcPopup and (self.tcPopup.kind == "roast" or self.tcPopup.kind == "qshare"
-        or self.tcPopup.kind == "qmulti" or self.tcPopup.kind == "notice")
-      if left <= 0 and own then close(self); return end
-      self:SetAlpha(left >= FADE and 1 or math.max(0, left / FADE))
-    end)
+    ns.Log.safe(FEATURE, Popups.step, self, ns.now())
   end)
   pool[#pool + 1] = f
   return f
 end
 
--- A free frame, else a new one while under POPUP_MAX, else the oldest visible one (replaced).
+-- A free frame, else a new one while under POPUP_MAX, else the oldest visible one (replaced). Beside the tab at most
+-- TAB_MAX show: the oldest visible one is replaced past that.
 local function takeFrame()
+  local shown = visibleFrames()
+  if #shown >= (onTab() and TAB_MAX or ns.Config.POPUP_MAX) then return shown[1] end
   for _, f in ipairs(pool) do if not f.tcShown then return f end end
   if #pool < ns.Config.POPUP_MAX then return newFrame() end
-  return visibleFrames()[1]
+  return shown[1]
 end
 
 -- Kept without colour codes; an escaped "||" (a "|" in a name) stays as it is.
 local function remember(text)
   history[#history + 1] = (text:gsub("||", "\1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\1", "||"))
   if #history > 20 then table.remove(history, 1) end
+end
+
+-- Fills a frame and shows it: the next in the stack, sliding out from the tab (or at the top). p: what a click does.
+local function present(f, p, text, sub, seconds, width, edge, iconName, iconPath)
+  seq = seq + 1
+  remember(text)
+  local now = ns.now()
+  if onTab() then getClip() end -- (it finds out whether the cards can slide)
+  f.tcSeq, f.tcShown, f.tcPopup = seq, true, p
+  f.tcText, f.tcSub = text, sub or false
+  f.tcShownAt = now
+  f.tcExpires = now + seconds + FADE
+  f:SetWidth(width)
+  T.color(f.edge, edge, 1)
+  setIcon(f, iconName, iconPath)
+  f.title:SetText(text)
+  f.sub:SetText(sub or "")
+  f:SetAlpha(1)
+  f.tcMoving = onTab() and clips
+  f:Show()
+  layout(now)
+  -- the tab is solid while a card is out beside it (UI/PanelTab.lua)
+  if onTab() and ns.Panel and ns.Panel.wakeTab then ns.Panel.wakeTab() end
 end
 
 -- Under "Frostie is online": "Level 12 Mage in Elwynn Forest"; for several friends, their names.
@@ -236,18 +356,8 @@ local function show(p)
   local text, sub = ns.PopupLogic.text(p.kind, names, extra, colorName)
   shownAt[p.kind] = shownAt[p.kind] or {}
   for _, n in ipairs(names) do if type(n) == "string" then shownAt[p.kind][n] = ns.now() end end
-  seq = seq + 1
-  remember(text)
-  f:SetWidth(WIDTH)
-  f.tcSeq, f.tcShown, f.tcPopup = seq, true, p
-  f.tcText, f.tcSub = text, sub or false
-  f.tcExpires = ns.now() + SECONDS + FADE
-  T.color(f.edge, EDGE[p.kind] or EDGE.death, 1)
-  setIcon(f, ns.Icons.popup(p.kind), KIND_ICON[p.kind] or KIND_ICON.death)
-  f.title:SetText(text)
-  f.sub:SetText(sub or "")
-  f:SetAlpha(1)
-  f:Show()
+  present(f, p, text, sub, SECONDS, WIDTH, EDGE[p.kind] or EDGE.death, ns.Icons.popup(p.kind),
+    KIND_ICON[p.kind] or KIND_ICON.death)
 end
 
 local function differentNames()
@@ -418,8 +528,8 @@ end
 
 ns.Modules.register({
   id = FEATURE, name = "Pop-ups", tier = "module",
-  info = "Small messages near the top of the screen when a friend comes online, changes layer, dies or reaches a "
-    .. "new level. They are short and never pile up.",
+  info = "Small messages that slide out of the crew tab (or show at the top of the screen: Where alerts appear) when a "
+    .. "friend comes online, changes layer, dies or reaches a new level. They are short and never pile up.",
   defaults = { online = true, layerDiff = true, death = true, levelUp = true, newMember = true, sounds = "shows" },
   settings = {
     { key = "online", label = "Friends coming online", kind = "toggle",
@@ -447,8 +557,6 @@ ns.Modules.register({
   onDisable = onDisable,
 })
 
-local Popups = {}
-ns.Popups = Popups
 Popups.act = act
 
 -- Was a pop-up of this kind about this friend shown at `since` or later?
@@ -470,41 +578,17 @@ end
 -- Clicking it closes it.
 function Popups.showRoast(text, seconds)
   if type(text) ~= "string" or text == "" then return end
-  local f = takeFrame()
-  seq = seq + 1
-  remember(text)
-  f.tcSeq, f.tcShown, f.tcPopup = seq, true, { kind = "roast" }
-  f.tcText, f.tcSub = text, false
-  f.tcExpires = ns.now() + (tonumber(seconds) or ns.Config.ROAST_SECONDS) + FADE
-  f:SetWidth(ROAST_WIDTH)
-  T.color(f.edge, EDGE.roast, 1)
-  setIcon(f, ns.Icons.popup("roast"), KIND_ICON.roast)
-  f.title:SetText(text)
-  f.sub:SetText("")
-  f:SetAlpha(1)
-  f:Show()
-  layout()
+  present(takeFrame(), { kind = "roast" }, text, nil, tonumber(seconds) or ns.Config.ROAST_SECONDS, ROAST_WIDTH,
+    EDGE.roast, ns.Icons.popup("roast"), KIND_ICON.roast)
 end
 
 -- A friend asks you to share a quest: "<Name> asks you to share a quest", the title, click = share it. Shows whether
 -- or not the pop-ups module is on (it's a direct request that needs your click), and closes itself.
 function Popups.questRequest(name, title)
   if type(name) ~= "string" or type(title) ~= "string" then return end
-  local f = takeFrame()
-  seq = seq + 1
   local text = colorName(name) .. " asks you to share a quest"
-  remember(text)
-  f.tcSeq, f.tcShown, f.tcPopup = seq, true, { kind = "qshare", names = { name }, title = title, extra = {} }
-  f.tcText, f.tcSub = text, ns.Util.safeText(title) .. "  -  click to share it"
-  f.tcExpires = ns.now() + QSHARE_SECONDS + FADE
-  f:SetWidth(ROAST_WIDTH)
-  T.color(f.edge, EDGE.qshare, 1)
-  setIcon(f, nil, KIND_ICON.qshare)
-  f.title:SetText(f.tcText)
-  f.sub:SetText(f.tcSub)
-  f:SetAlpha(1)
-  f:Show()
-  layout()
+  present(takeFrame(), { kind = "qshare", names = { name }, title = title, extra = {} }, text,
+    ns.Util.safeText(title) .. "  -  click to share it", QSHARE_SECONDS, ROAST_WIDTH, EDGE.qshare, nil, KIND_ICON.qshare)
   if ns.Modules.setting(FEATURE, "sounds") == "off" then return end -- Sounds: Off is silent
   if type(PlaySound) == "function" and type(SOUNDKIT) == "table" and SOUNDKIT.IG_QUEST_LIST_OPEN then
     pcall(PlaySound, SOUNDKIT.IG_QUEST_LIST_OPEN)
@@ -517,8 +601,6 @@ end
 -- QSHARE_SECONDS, then closes itself.
 function Popups.questAsk(name, kind, total, index, title, onClick)
   if type(name) ~= "string" or type(onClick) ~= "function" then return end
-  local f = takeFrame()
-  seq = seq + 1
   local n = tonumber(total) or 1
   local text, sub
   if kind == "next" then
@@ -528,18 +610,8 @@ function Popups.questAsk(name, kind, total, index, title, onClick)
     text = colorName(name) .. " asks for " .. (n == 1 and "1 quest" or (n .. " quests"))
     sub = n == 1 and "Click to share it" or "Click to share them, one at a time"
   end
-  remember(text)
-  f.tcSeq, f.tcShown, f.tcPopup = seq, true, { kind = "qmulti", names = { name }, extra = {}, onClick = onClick }
-  f.tcText, f.tcSub = text, sub
-  f.tcExpires = ns.now() + QSHARE_SECONDS + FADE
-  f:SetWidth(ROAST_WIDTH)
-  T.color(f.edge, EDGE.qshare, 1)
-  setIcon(f, nil, KIND_ICON.qshare)
-  f.title:SetText(text)
-  f.sub:SetText(sub)
-  f:SetAlpha(1)
-  f:Show()
-  layout()
+  present(takeFrame(), { kind = "qmulti", names = { name }, extra = {}, onClick = onClick }, text, sub, QSHARE_SECONDS,
+    ROAST_WIDTH, EDGE.qshare, nil, KIND_ICON.qshare)
   if ns.Modules.setting(FEATURE, "sounds") == "off" then return end -- Sounds: Off is silent
   if type(PlaySound) == "function" and type(SOUNDKIT) == "table" and SOUNDKIT.IG_QUEST_LIST_OPEN then
     pcall(PlaySound, SOUNDKIT.IG_QUEST_LIST_OPEN)
@@ -551,21 +623,50 @@ end
 -- atlasIcon (optional): TwizCrew's own icon for it ("crown_stolen", "new_member"); `icon` is then the fallback.
 function Popups.notice(icon, title, sub, onClick, seconds, atlasIcon)
   if type(title) ~= "string" then return end
-  local f = takeFrame()
-  seq = seq + 1
-  remember(title)
-  f.tcSeq, f.tcShown, f.tcPopup = seq, true, { kind = "notice", names = {}, extra = {}, onClick = onClick }
-  f.tcText, f.tcSub = title, sub or false
-  f.tcExpires = ns.now() + (tonumber(seconds) or 12) + FADE
-  f:SetWidth(ROAST_WIDTH)
-  T.color(f.edge, EDGE.notice, 1)
-  setIcon(f, atlasIcon, icon or KIND_ICON.levelup)
-  f.title:SetText(title)
-  f.sub:SetText(sub or "")
-  f:SetAlpha(1)
-  f:Show()
-  layout()
+  present(takeFrame(), { kind = "notice", names = {}, extra = {}, onClick = onClick }, title, sub,
+    tonumber(seconds) or 12, ROAST_WIDTH, EDGE.notice, atlasIcon, icon or KIND_ICON.levelup)
 end
+
+-- News only the crew tab knows, as a card in "From the crew tab" mode (UI/PanelTab.lua decides): a calendar note or an
+-- answer on mine, a mock or congrats aimed at me with no Mock button to answer. e: the feed or news entry (its line).
+-- A click does what the news line on the tab did: the calendar, else the recent activity list. Shows whether or not
+-- this module is on (the tab chose to show it), and closes itself.
+local NEWS_ICON = { calnote = "Interface\\Icons\\INV_Scroll_03", calreply = "Interface\\Icons\\INV_Scroll_03",
+  mock = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", congrats = "Interface\\Icons\\INV_Misc_Gift_01" }
+function Popups.news(e)
+  if type(e) ~= "table" or type(e.kind) ~= "string" then return end
+  local text = ns.Feed and ns.Feed.coloredLine and ns.Feed.coloredLine(e) or tostring(e.line or "")
+  if text == "" then return end
+  present(takeFrame(), { kind = "news", names = {}, extra = {}, news = e.kind }, text,
+    ns.PanelLogic.noticeClickText(e.kind), SECONDS, ROAST_WIDTH, EDGE.news, ns.Icons.news(e.kind),
+    NEWS_ICON[e.kind] or KIND_ICON.levelup)
+end
+
+-- One step of a card (its OnUpdate, about 20 times a second, 100 while it slides). From the tab: the mouse on it keeps
+-- it out (it goes HOLD_GRACE after the mouse leaves; the mouse on the tab or the panel behind a sliding card does not
+-- count), it slides, and it closes when its time is over. At the top: the fade, and the cards that close themselves.
+function Popups.step(self, now)
+  if not self.tcShown then return end
+  if onTab() then
+    if over(self) and not over(anchorFrame) then
+      self.tcExpires = math.max(self.tcExpires, now + HOLD_GRACE + slideTime())
+    end
+    if now >= self.tcExpires then close(self); return end
+    local _, moving = ns.PopupLogic.cardOut(self.tcShownAt, self.tcExpires, now, slideTime())
+    local p = placeNow()
+    if moving or rawget(self, "tcMoving") or keyOf(p) ~= placeKey then layout(now) end
+    self.tcMoving = moving
+    return
+  end
+  if self:GetParent() ~= UIParent then layout(now) end -- (just switched to "Top of the screen")
+  local left = self.tcExpires - now
+  local own = self.tcPopup and OWN[self.tcPopup.kind]
+  if left <= 0 and own then close(self); return end
+  self:SetAlpha(left >= FADE and 1 or math.max(0, left / FADE))
+end
+
+-- Is a card out beside the tab (or the panel, or the screen edge)? The tab stays solid meanwhile.
+function Popups.cardsOut() return onTab() and #visibleFrames() > 0 end
 
 -- A group member ran off (Find the crew): "<Name> is running off!", how far, click = the big arrow. Shown at the
 -- next tick even in the login quiet time; needs this module on.
@@ -582,18 +683,38 @@ function Popups.meet(name, place)
   logic:push("meet", name, ns.now(), { zone = type(place) == "string" and place or nil }, true)
 end
 
--- Test hooks.
-function Popups.visibleCount() return #visibleFrames() end
-
-function Popups.clickForTest(i)
-  local f = visibleFrames()[i]
-  if f then click(f) end
-end
-
 local function plain(s)
   if not s or s == false then return nil end
   s = s:gsub("||", "\1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\1", "||")
   return s
+end
+
+-- Test hooks.
+function Popups.visibleCount() return #visibleFrames() end
+
+-- Runs every visible card's step now (the stub does not run OnUpdate by itself).
+function Popups.stepForTest()
+  local now = ns.now()
+  for _, f in ipairs(visibleFrames()) do Popups.step(f, now) end
+end
+
+-- The visible cards, oldest first: their text, how far out (0 to 1), the frame and its first point.
+function Popups.cardsForTest()
+  local out, now = {}, ns.now()
+  for i, f in ipairs(visibleFrames()) do
+    local point, rel, relPoint, x, y = f:GetPoint(1)
+    out[i] = { text = plain(f.tcText), frame = f, out = (ns.PopupLogic.cardOut(f.tcShownAt, f.tcExpires, now,
+      slideTime())), point = point, rel = rel, relPoint = relPoint, x = x, y = y, expires = f.tcExpires }
+  end
+  return out
+end
+
+-- The clip frame the cards hang in beside the tab, and its first point.
+function Popups.clipForTest() return clip end
+
+function Popups.clickForTest(i)
+  local f = visibleFrames()[i]
+  if f then click(f) end
 end
 
 -- Texts of the last pop-ups shown (at most 20), oldest first, without colour codes.

@@ -296,8 +296,9 @@ return {
         if v:find("^setting:") or v:find("^child:") or v:find("^module:") then controls[#controls + 1] = v end
       end
       A.eq(controls, { "setting:panel:keepOpen", "setting:panel:scale", "setting:panel:idleAlpha",
-        "setting:panel:noticeScope", "module:popups:switch", "setting:activity:chatNews", "setting:popups:sounds",
-        "setting:tags:autoAway" }, "the 8 everyday controls (the two help buttons are links at the top now)")
+        "setting:panel:noticeScope", "module:popups:switch", "setting:panel:alerts", "setting:activity:chatNews",
+        "setting:popups:sounds", "setting:tags:autoAway" },
+        "the 9 everyday controls (the two help buttons are links at the top now)")
       A.eq(d[1], "section:The panel", "The panel heading first")
       A.eq(d[2], "setting:panel:keepOpen", "then Keep the panel open (no theme picker since 2026-11-23)")
       for _, c in ipairs(controls) do

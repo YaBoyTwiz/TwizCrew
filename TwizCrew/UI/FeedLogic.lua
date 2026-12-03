@@ -283,24 +283,56 @@ function FeedLogic.isNoticeKind(e)
   return (k == "congrats" or k == "mock") and e.dir == "in"
 end
 
--- Is the pop-up of this kind (the pop-ups module's own names) replaced by the crew tab right now?
--- ctx: { tucked (the panel is tucked into its tab, not kept open), tabShown (the tab is on screen and slides news
--- out), setting (the "show news on the tab, not as pop-ups" switch), takes (the tab will have this news: the
--- activity feed records it, or the tab takes it itself) }. Only the pop-ups the tab shows are suppressed: online,
--- death, level-up, the two layer pop-ups and running off.
+-- Is the pop-up of this kind (the pop-ups module's own names) replaced by the crew tab right now? Only in "From the
+-- crew tab" mode, and only for news the player can react to (a level-up with Congrats, a death with Mock): that news
+-- slides out as the friend's row with its button instead (in a fight: after it), so it gets no card.
+-- ctx: { tab ("Where alerts appear" is "From the crew tab"), tucked (the panel is tucked into its tab, not kept open),
+-- tabShown (the tab is on screen and the whole panel is not out), takes (the tab will have this news: the activity
+-- feed records it), reactable (its row would show a button, PanelLogic.newsReactable) }.
 local POPUP_FEED = { online = "online", death = "died", levelup = "levelup" }
-local POPUP_TAB = { online = true, death = true, levelup = true, layer_diff = true, layer_same = true, runaway = true }
 function FeedLogic.suppressesPopup(popupKind, ctx)
   ctx = ctx or {}
-  if not POPUP_TAB[popupKind] then return false end
-  return ctx.tucked == true and ctx.tabShown == true and ctx.setting == true and ctx.takes == true
+  if not POPUP_FEED[popupKind] then return false end
+  return ctx.tab == true and ctx.tucked == true and ctx.tabShown == true and ctx.takes == true
+    and ctx.reactable == true
 end
 FeedLogic.POPUP_FEED = POPUP_FEED
+
+-- How a piece of the tab's news is shown (2026-12-03, "Alerts come out of the crew tab"). ctx: { tab ("From the crew
+-- tab" mode), reactable (its row would show a button), popups (the pop-ups module is on) }.
+-- "row": it slides out as the friend's row (always in "Top of the screen" mode, as before; in tab mode only news to
+-- react to, or running off while the pop-ups module is off, which would show nothing else); "popup": the pop-ups
+-- module shows its card (online, died, levelled up, layer changes, running off), so the tab shows nothing; "card": the
+-- tab asks for a card itself (news no pop-up covers: a calendar note or answer, a mock or congrats aimed at me with no
+-- Mock button).
+local HAS_POPUP = { online = true, died = true, levelup = true, otherlayer = true, samelayer = true, runaway = true }
+function FeedLogic.newsRoute(kind, ctx)
+  ctx = ctx or {}
+  if not ctx.tab or ctx.reactable then return "row" end
+  if HAS_POPUP[kind] then return ctx.popups and "popup" or "row" end
+  return "card"
+end
+
+-- The red number's tooltip: the last things missed in short form, newest first, at most `max`, then "+N more" for
+-- the rest of `total`. list: the missed news, oldest first. short(e): the short line (FeedLogic.shortLine).
+function FeedLogic.missedLines(list, total, max, short)
+  list = type(list) == "table" and list or {}
+  short = short or FeedLogic.shortLine
+  max = tonumber(max) or 5
+  local out = {}
+  for i = #list, 1, -1 do
+    if #out >= max then break end
+    if type(list[i]) == "table" then out[#out + 1] = short(list[i]) end
+  end
+  local more = math.max(#list, tonumber(total) or 0) - #out
+  if more > 0 then out[#out + 1] = "+" .. more .. " more" end
+  return out
+end
 
 -- After a fight: what slides out of the crew tab for the news that came during it (in a fight it is only counted).
 -- items: that news, oldest first, each with inScope (false: left out), popup (true: a pop-up already showed it in the
 -- fight, left out) and reactable (its row would show a button). ctx: { inCombat (a new fight started before the
--- wait was over), peek ("Show news from the tab" is on), sinceLogin (seconds) }.
+-- wait was over), sinceLogin (seconds) }.
 -- Returns "wait" (keep the items for the end of the new fight), "none", or "push" and the entry to slide out: the one
 -- piece of news as it is, or a summary (kind "fight": count, items, `summary` = up to two short lines and "+N more",
 -- and `show` = the first item with a button, whose row is then shown with the count in the title line).
@@ -308,7 +340,7 @@ local DOT = "\194\183"
 function FeedLogic.afterFight(items, ctx)
   ctx = ctx or {}
   if ctx.inCombat then return "wait" end
-  if not ctx.peek or (tonumber(ctx.sinceLogin) or 0) < 3 then return "none" end
+  if (tonumber(ctx.sinceLogin) or 0) < 3 then return "none" end
   local kept, show = {}, nil
   for _, e in ipairs(items or {}) do
     if type(e) == "table" and e.inScope ~= false and not e.popup then
@@ -328,7 +360,8 @@ function FeedLogic.afterFight(items, ctx)
   return "push", e
 end
 
--- The news queue of the crew tab and its "missed" counter.
+-- The news queue of the crew tab and its "missed" counter (with the last MISSED_KEEP missed entries, for the red
+-- number's tooltip).
 -- opts: seconds (a piece of news stays), short (it stays only this long when several wait behind it), max (waiting at
 -- most; the oldest waiting one is dropped past that), lengths (optional fn(entry) -> len, busyLen: that entry's own
 -- times, asked when it starts showing).
@@ -339,7 +372,7 @@ function FeedLogic.newBar(opts)
   opts = opts or {}
   return setmetatable({
     seconds = opts.seconds or 6, short = opts.short or 3, max = opts.max or 8, lengths = opts.lengths,
-    queue = {}, active = nil, missed = 0,
+    queue = {}, active = nil, missed = 0, missedList = {},
   }, Bar)
 end
 
@@ -416,6 +449,14 @@ end
 function Bar:current() return self.active and self.active.entry or nil end
 function Bar:waiting() return #self.queue end
 function Bar:flashAge(now) return self.active and (now - self.active.flashFrom) or nil end
-function Bar:addMissed() self.missed = self.missed + 1 end
-function Bar:clearMissed() self.missed = 0 end
+local MISSED_KEEP = 20
+-- One more missed; `e` (optional) is the news, kept (newest last, at most MISSED_KEEP) for the red number's tooltip.
+function Bar:addMissed(e)
+  self.missed = self.missed + 1
+  if type(e) == "table" then
+    self.missedList[#self.missedList + 1] = e
+    if #self.missedList > MISSED_KEEP then table.remove(self.missedList, 1) end
+  end
+end
+function Bar:clearMissed() self.missed, self.missedList = 0, {} end
 function Bar:clear() self.queue, self.active = {}, nil end

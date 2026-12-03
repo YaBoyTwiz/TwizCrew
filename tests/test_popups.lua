@@ -1,4 +1,6 @@
--- Pop-ups (module "popups"), the pure rules in PopupLogic, and the two "coming later" extras.
+-- Pop-ups (module "popups"), the pure rules in PopupLogic, and the two "coming later" extras. These tests use the old
+-- place ("Where alerts appear": Top of the screen), where every pop-up shows as before; the cards that come out of the
+-- crew tab (the default) are in tests/test_alerts.lua.
 
 local function start(ns, W)
   local db = ns.DB.init(nil, ns.Modules.list())
@@ -10,6 +12,7 @@ local function start(ns, W)
   ns.LayerSensor.start()
   ns.Modules.startAll()
   ns.Modules.set("panel", "noticeScope", "guild") -- these tests are about the pop-ups, not who they are for
+  ns.Modules.set("panel", "alerts", "top") -- (the old place: every pop-up shows, nothing goes to the tab instead)
   W:fire("PLAYER_ENTERING_WORLD")
   W:advance(6)
   return db

@@ -154,3 +154,39 @@ function PopupLogic.text(kind, names, extra, colorName)
   if zone and sub then subtext = zone .. ", " .. sub else subtext = zone or sub end
   return text, subtext
 end
+
+---------------------------------------------------------------------------------------------------- where the cards go
+-- "Where alerts appear" (2026-12-03): "tab" (From the crew tab, the default) or "top" (Top of the screen, the old place).
+function PopupLogic.mode(value) return value == "top" and "top" or "tab" end
+
+-- In "From the crew tab" mode: what the stack of cards hangs from. ctx: { onScreen (the panel module is on and the
+-- panel or its tab is on screen), keepOpen, holderOut (the tucked panel, or one news row, is slid out), side (the
+-- tab's edge: "left" or "right"), panelRight (the kept-open panel's middle is on the right half of the screen), tabY
+-- (the tab's middle above the screen's middle, negative below) }.
+-- Returns { how, side, down }: how = "tab" (beside the tab), "holder" (beyond the slid-out panel's outer edge, so a card
+-- never covers it), "panel" (beside the kept-open panel, on the side away from its screen edge) or "edge" (the panel
+-- is not on screen: from the screen edge where the tab would be); side = the screen side the cards come from ("left":
+-- they slide out to the right); down = the stack grows downward from the top of what it hangs from (else upward from
+-- its bottom: a tab in the bottom half of the screen).
+function PopupLogic.place(ctx)
+  ctx = ctx or {}
+  local side = ctx.side == "right" and "right" or "left"
+  local down = (tonumber(ctx.tabY) or 0) >= 0
+  if ctx.onScreen then
+    if ctx.keepOpen then return { how = "panel", side = ctx.panelRight and "right" or "left", down = true } end
+    if ctx.holderOut then return { how = "holder", side = side, down = true } end
+    return { how = "tab", side = side, down = down }
+  end
+  return { how = "edge", side = side, down = down }
+end
+
+-- How far a card is out: 0 = in (behind the tab), 1 = all the way out. It slides out over `dur` seconds after
+-- `shownAt` and back in over the last `dur` seconds before `expires`, eased like the panel's slide. Returns the
+-- fraction and whether it is moving now.
+function PopupLogic.cardOut(shownAt, expires, now, dur)
+  shownAt, expires, now, dur = tonumber(shownAt) or 0, tonumber(expires) or 0, tonumber(now) or 0, tonumber(dur) or 0
+  if dur <= 0 then return (now < expires) and 1 or 0, false end
+  local k = math.max(0, math.min(1, (now - shownAt) / dur, (expires - now) / dur))
+  local moving = now < expires and (now < shownAt + dur or now > expires - dur)
+  return 1 - (1 - k) * (1 - k), moving
+end

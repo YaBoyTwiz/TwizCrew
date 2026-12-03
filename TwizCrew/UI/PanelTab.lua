@@ -3,8 +3,10 @@
 -- the whole panel out of it; it slides back about a second after the mouse has left the tab, the panel and their
 -- menus. News (someone comes online, dies, levels up, changes layer, runs off, a new calendar note, a congrats or mock
 -- for me) slides out one piece at a time: the header line and that friend's row, then back. The tab glows and counts
--- what was missed, carries the gold "!" of a waiting update and small marks while someone close is DEAD or on OTHER
--- LAYER. It can be dragged up and down its edge and across to the other edge.
+-- what was missed (resting the mouse on the red number lists it), carries the gold "!" of a waiting update and small
+-- marks while someone close is DEAD or on OTHER LAYER. It can be dragged up and down its edge and across to the other
+-- edge. With "Where alerts appear" on "From the crew tab" (the default, 2026-12-03) only news to react to slides out as
+-- a row; the rest comes out of the tab as a pop-up card (UI/Popups.lua; Panel.alertPlace says where the cards hang).
 -- The slide: the panel frame is the child of a holder (TwizCrewPanelHolder) that clips its children; the panel is laid
 -- out once and only the holder's width changes, eased over SLIDE_SECONDS by an OnUpdate (the 0.1 s ticker finishes a
 -- slide too, so tests that advance time see it end). Without SetClipsChildren (older clients) it shows at once.
@@ -31,6 +33,7 @@ local NOTE_MIN = 6         -- opened from the one-time note's pop-up: out at lea
 local FLASH_SECONDS, BAR_TICK = 1.6, 0.1
 local GLOW = 0.35          -- the tab's steady glow while there is unseen news
 local SEE_RISE, SEE_FALL, SEE_DELAY = 0.2, 0.4, 1 -- see-through: to solid in 0.2 s; to idle 1 s after the last reason, in 0.4 s
+local MISSED_LINES = 5      -- the red number's tooltip lists this many things, then "+N more"
 local DEAD_COLOR = "ff3030"
 local LAYER_COLOR = ns.Tags.COLOR.LAYER
 
@@ -130,9 +133,15 @@ local function tabMenuOpen()
   return ok and shown == true
 end
 
+-- The mouse on the red number (it has its own tooltip and must not slide the panel out).
+local function mouseOnBadge()
+  return shownNow(tab) and shownNow(tab.badge) and over(tab.badge)
+end
+
+-- The mouse on the tab itself, not on the red number that hangs off its corner.
 local function mouseOverTab()
-  if not shownNow(tab) then return false end
-  return (over(tab) or (shownNow(tab.badge) and over(tab.badge))) and focusOn(tab) -- (the red number hangs off it)
+  if not shownNow(tab) or mouseOnBadge() then return false end
+  return over(tab) and focusOn(tab)
 end
 
 -- The player is turning the camera or holding a mouse button (guarded: not every client has these).
@@ -324,6 +333,14 @@ function P.applyMode()
   P.applyPosition()
 end
 
+-- What was missed, in short words, newest first (at most MISSED_LINES, then "+N more").
+local function missedLines()
+  if not P.bar then return {} end
+  local short = ns.Feed and ns.Feed.shortLine or nil
+  return FL.missedLines(P.bar.missedList, P.bar.missed, MISSED_LINES, short)
+end
+P.missedLines = missedLines
+
 local function tabTip(self)
   if not GameTooltip then return end
   GameTooltip:SetOwner(self, setting("tabSide") == "right" and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
@@ -336,6 +353,7 @@ local function tabTip(self)
   if missed > 0 then
     GameTooltip:AddLine(missed == 1 and "1 thing happened since you last looked" or
       (missed .. " things happened since you last looked"), T.rgb(C.title))
+    for _, line in ipairs(missedLines()) do GameTooltip:AddLine("  " .. line, 1, 1, 1) end
   end
   if P.marks and P.marks.dead then GameTooltip:AddLine("Someone in your party or pinned is dead", T.rgb(DEAD_COLOR)) end
   if P.marks and P.marks.layer then
@@ -346,6 +364,18 @@ local function tabTip(self)
     or "Drag to move it along the edge. Right-click for options.", T.rgb(C.muted))
   GameTooltip:Show()
 end
+
+-- The red number's own tooltip: what happened, newest first, without opening the panel. A click opens Activity.
+local function badgeTip(self)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(self, setting("tabSide") == "right" and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
+  local title, text = ns.Help.tip("missed")
+  GameTooltip:SetText(title, T.rgb(C.title))
+  for _, line in ipairs(missedLines()) do GameTooltip:AddLine(line, 1, 1, 1) end
+  GameTooltip:AddLine(text, T.rgb(C.muted))
+  GameTooltip:Show()
+end
+P.badgeTip = badgeTip
 
 local function dragStart(self)
   if setting("locked") or not self.StartMoving then return end
@@ -420,10 +450,10 @@ function P.buildTab()
   tab.badge.text:SetPoint("CENTER", tab.badge, "CENTER", 0, 0)
   if tab.badge.RegisterForClicks then tab.badge:RegisterForClicks("LeftButtonUp") end
   script(tab.badge, "OnClick", function() Panel.openActivity() end)
-  script(tab.badge, "OnEnter", function()
-    tabHover = true
+  script(tab.badge, "OnEnter", function(self)
+    tabHover = true -- (the ticker watches the mouse; on the number it never slides the panel out)
     wakeSee()
-    tabTip(tab)
+    badgeTip(self)
   end)
   script(tab.badge, "OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   tab.badge:Hide()
@@ -531,7 +561,8 @@ local function seeSolid(now)
   if dragging or (P.isMoving and P.isMoving()) then return true end
   if P.open ~= nil or P.slide ~= nil or P.curView == "peek" then return true end
   if P.bar and (P.bar:current() ~= nil or (flashAt ~= nil and now - flashAt < FLASH_SECONDS)) then return true end
-  if mouseOverTab() or mouseOverPanel() then return true, true end
+  if ns.Popups and ns.Popups.cardsOut and ns.Popups.cardsOut() then return true end -- (a card beside the tab)
+  if mouseOverTab() or mouseOnBadge() or mouseOverPanel() then return true, true end
   -- (the holder's part over the panel only: its overhang above and below never holds it solid)
   if shownNow(holder) and over(holder) and over(P.root) and focusOn(holder) then return true, true end
   return false
@@ -590,6 +621,11 @@ end
 wakeSee = function()
   startBarTicker()
   if P.enabled and P.bar then seeTick(ns.now()) end
+end
+
+-- A pop-up card came out (UI/Popups.lua): the tab goes solid with it.
+function Panel.wakeTab()
+  if P.enabled and P.bar then wakeSee() end
 end
 
 local seeWaited = 0
@@ -692,12 +728,15 @@ P.syncBarTicker = function()
 end
 
 ---------------------------------------------------------------------------------------------------------- news
--- The news slid out now (nil: none): the shown entry of the queue, while "Show news from the tab" is on, the tab is on
--- screen, the panel is tucked and there is no fight.
+-- The news slid out now (nil: none): the shown entry of the queue, while the tab is on screen, the panel is tucked and
+-- there is no fight.
 function P.newsNow()
-  if not P.bar or keepOpen() or not setting("peek") or P.inCombat then return nil end
+  if not P.bar or keepOpen() or P.inCombat then return nil end
   return P.bar:current()
 end
+
+-- "Where alerts appear" is "From the crew tab" (the default; "Top of the screen" is the old way).
+local function tabMode() return ns.PopupLogic.mode(setting("alerts")) == "tab" end
 
 -- Would this news's row show a button to react with (PanelLogic.newsReactable)?
 local function canReact(e)
@@ -708,6 +747,13 @@ local function canReact(e)
     mock = R ~= nil and R.canMock ~= nil and R.canMock(key) or false,
   }
   return Logic.newsReactable(e.kind, e.dir, can)
+end
+
+-- "From the crew tab": news to react to comes out as its row (with the button), everything else as a card. A pretend
+-- friend (test tools) is never congratulated or mocked, so its news gets its card: the test buttons still show their
+-- pop-ups, now beside the tab.
+local function rowNews(e)
+  return canReact(e) and not ns.isTestName(FL.keyOf(e))
 end
 
 -- How long a piece of news stays out: longer when its row shows a button to react with. The after-fight summary
@@ -733,7 +779,10 @@ local function copyOf(e)
 end
 
 -- The activity feed recorded something (FEED_ADDED), or the tab made its own news (Panel.news). While tucked: one
--- more missed (the tab glows) and, with "Show news from the tab" on and no fight, the news slides out in its turn.
+-- more missed (the tab glows; the red number's tooltip lists it) and the news comes out (FeedLogic.newsRoute): as a
+-- row that slides out in its turn ("Top of the screen" mode: all news, as before; "From the crew tab": news to react
+-- to), or as a card (the pop-ups module's own, or one the tab asks for). In a fight a row is only kept for after it;
+-- cards show at once.
 function Panel.onFeed(e)
   if not P.enabled or not P.bar or keepOpen() or type(e) ~= "table" then return end
   -- no tab on screen (hidden in a fight, when alone, in a dungeon) or the panel is out: the pop-up was shown, so the
@@ -743,12 +792,16 @@ function Panel.onFeed(e)
   -- out of scope (a guildmate who is not in my party or pinned): no news, not counted as missed
   if not Panel.noticeInScope(e.kind, FL.keyOf(e)) or not noticeWanted(e) then return end
   local now = ns.now()
-  P.bar:addMissed()
+  P.bar:addMissed(e)
   flashAt = now
-  if not P.inCombat then
+  local route = FL.newsRoute(e.kind, { tab = tabMode(), reactable = rowNews(e),
+    popups = ns.Modules.isEnabled("popups") })
+  if route == "card" then
+    if ns.Popups and ns.Popups.news then ns.Popups.news(e) end
+  elseif route == "row" and not P.inCombat then
     -- (a copy: feed entries are saved, and the queue writes its own marks on what it holds)
-    if setting("peek") then P.bar:push(copyOf(e), now) end
-  elseif #fightNews < FIGHT_MAX then
+    P.bar:push(copyOf(e), now)
+  elseif route == "row" and #fightNews < FIGHT_MAX then
     -- in a fight it is only counted, and kept for after the fight (a copy too)
     local c = copyOf(e)
     c.inScope, c.got = true, now
@@ -773,8 +826,7 @@ local function afterFight()
       and ns.Popups.shownSince(kind, FL.keyOf(c), (c.got or now) - 1) or false
     c.reactable = canReact(c)
   end
-  local act, e = FL.afterFight(fightNews, { inCombat = P.inCombat, peek = setting("peek") == true,
-    sinceLogin = now - (loadedAt or now) })
+  local act, e = FL.afterFight(fightNews, { inCombat = P.inCombat, sinceLogin = now - (loadedAt or now) })
   if act == "wait" then return end
   fightNews = {}
   -- (the panel out or not on screen: nothing to slide out; the Activity tab has it all)
@@ -833,30 +885,44 @@ function P.listenForNews()
   end)
 end
 
--- Will the tab show this pop-up's news itself (the layer pop-ups, running off)?
-local TAB_KIND = { layer_diff = "otherlayer", layer_same = "samelayer", runaway = "runaway" }
-local function tabTakes(popupKind)
-  local kind = TAB_KIND[popupKind]
-  if not kind or inQuiet() then return false end
-  return noticeWanted({ kind = kind })
+-- Is this pop-up (the pop-ups module's kind) replaced by the tab right now? Only in "From the crew tab" mode, for news
+-- the player can react to (a level-up with Congrats, a death with Mock), while the panel is tucked into its tab, the
+-- tab is on screen and the whole panel is not out: that news slides out as the friend's row with its button instead
+-- (in a fight: after it, FeedLogic.afterFight), so there is no card. Everything else gets its card.
+function Panel.suppressesPopup(popupKind, name)
+  local feedKind = FL.POPUP_FEED[popupKind]
+  if not feedKind or type(name) ~= "string" then return false end
+  local takes = ns.Feed ~= nil and ns.Modules.isEnabled("activity") and ns.Feed.willTake(popupKind, name) or false
+  return FL.suppressesPopup(popupKind, {
+    tab = tabMode(),
+    tucked = not keepOpen(),
+    tabShown = P.enabled and P.shown and P.curView ~= "full",
+    takes = takes,
+    reactable = rowNews({ kind = feedKind, who = ns.Util.safeText(name) }),
+  })
 end
 
--- Is this pop-up (the pop-ups module's kind) replaced by the tab right now? Only while the panel is tucked into its
--- tab, the tab is on screen and slides news out, and the player turned on "show news on the tab, not as pop-ups".
--- Never in a fight: nothing slides out then, so the pop-up shows (the after-fight news leaves out what it showed).
-function Panel.suppressesPopup(popupKind, name)
-  local takes
-  if FL.POPUP_FEED[popupKind] then
-    takes = ns.Feed ~= nil and ns.Modules.isEnabled("activity") and ns.Feed.willTake(popupKind, name) or false
+-- Where the pop-up cards hang in "From the crew tab" mode (UI/Popups.lua; the rule: PopupLogic.place): beside the tab;
+-- beyond the slid-out panel (or news row), so a card never covers it; beside the kept-open panel on the side away from
+-- its screen edge; or, with the panel not on screen (hidden, its module off), from the screen edge where the tab would
+-- be (the saved side and height). Adds `frame` (what to hang from; nil at the screen edge) and, at the edge, `top` and
+-- `bottom`: where the tab's top and bottom would be, above the screen's middle.
+function Panel.alertPlace()
+  local scale = clamp(setting("scale"), 0.5, 2, 1)
+  local okH, h = pcall(UIParent.GetHeight, UIParent)
+  local y = Logic.clampTabY(setting("tabY"), okH and tonumber(h) or nil, TAB_HEIGHT, scale) * scale
+  local onScreen = P.enabled and P.shown and P.root ~= nil
+  local kept = keepOpen()
+  local place = ns.PopupLogic.place({ onScreen = onScreen and (kept or shownNow(tab)), keepOpen = kept,
+    holderOut = shownNow(holder), side = setting("tabSide") == "right" and "right" or "left",
+    panelRight = kept and P.onRight() or false, tabY = y })
+  if place.how == "tab" then place.frame = tab
+  elseif place.how == "holder" then place.frame = holder
+  elseif place.how == "panel" then place.frame = P.root
   else
-    takes = tabTakes(popupKind)
+    place.top, place.bottom = y + TAB_HEIGHT * scale / 2, y - TAB_HEIGHT * scale / 2
   end
-  return FL.suppressesPopup(popupKind, {
-    tucked = not keepOpen(),
-    tabShown = P.enabled and P.shown and P.curView ~= "full" and setting("peek") == true and not P.inCombat,
-    setting = setting("barInstead") == true,
-    takes = takes,
-  })
+  return place
 end
 
 ---------------------------------------------------------------------------------------------------------- keep open
@@ -933,6 +999,7 @@ function Panel.slideForTest() return P.slide end
 function Panel.finishSlideForTest()
   if P.slide then stepSlide(P.slide.t0 + SLIDE_SECONDS + 1) end
 end
+function Panel.badgeTipForTest() if tab then badgeTip(tab.badge) end end
 function Panel.tabStateForTest()
   if not tab then return nil end
   return { shown = tab:IsShown(), count = tab.count:GetText(), missed = P.bar and P.bar.missed or 0,

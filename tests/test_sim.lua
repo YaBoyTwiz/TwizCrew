@@ -8,6 +8,8 @@ local function login(W, before)
   if before then before() end
   W:fire("PLAYER_LOGIN")
   W.env.TwizCrewDB.modules.panel.settings.noticeScope = "guild" -- these tests are about the pop-ups, not who they are for
+  -- (the old place, where a death or a level-up is a pop-up; from the crew tab it is the friend's row: test_alerts)
+  W.env.TwizCrewDB.modules.panel.settings.alerts = "top"
   W:fire("PLAYER_ENTERING_WORLD")
 end
 

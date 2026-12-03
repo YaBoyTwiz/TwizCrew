@@ -1167,7 +1167,7 @@ ns.Modules.register({
     idleAlpha = 0.4, locked = false, hideInCombat = false, hideInInstance = false,
     hideWhenAlone = false, showOffline = false, showGuildOnline = false, showNoAddon = true, sort = "online",
     showSelf = false, noticeScope = "close",
-    keepOpen = false, peek = true, barHover = true, barInstead = false, tabSide = "left", tabY = 100,
+    keepOpen = false, alerts = "tab", barHover = true, tabSide = "left", tabY = 100,
     position = { point = "LEFT", x = 40, y = 100 },
   },
   settings = {
@@ -1182,18 +1182,16 @@ ns.Modules.register({
         .. "on the tab, or click it, to see everything; news slides out from it for a few seconds. On: the panel stays "
         .. "on screen and you can drag it anywhere. The Keep open switch at the top of the panel and /tc mini do the "
         .. "same." },
-    { key = "peek", label = "Show news from the tab", kind = "toggle",
-      info = "While the panel is tucked into its tab, news from your crew slides out from the tab for a few seconds "
-        .. "with that friend's row, then slides back. News with a Congrats or Mock button stays longer. Keep your "
-        .. "mouse on it to keep it out. Never during a fight: what came during the fight slides out after it." },
+    { key = "alerts", label = "Where alerts appear", kind = "choice",
+      choices = { { "tab", "From the crew tab" }, { "top", "Top of the screen" } },
+      info = "From the crew tab: pop-ups slide out from the tab on the edge of your screen for a few seconds, then "
+        .. "slide back (also in fights, and with the panel hidden: from that screen edge). News with a Congrats or "
+        .. "Mock button comes out as that friend's row instead. Keep your mouse on one to keep it out. Top of the "
+        .. "screen: pop-ups show at the top middle like before, and news also slides out of the tab." },
     { key = "barHover", label = "Open on mouse-over", kind = "toggle",
       info = "Rest your mouse on the tab for a moment and the whole panel slides out. It slides back about a second "
         .. "after your mouse leaves. Not while you turn the camera, in a fight, or in a dungeon or raid: a click on "
         .. "the tab still opens it then. Off: only a click opens it." },
-    { key = "barInstead", label = "No pop-ups for news the tab shows", kind = "toggle",
-      info = "Off: pop-ups show as usual. On: while the panel is tucked into its tab, the pop-ups for friends coming "
-        .. "online, dying, leveling up, changing layer and running off are skipped, because the tab already slides "
-        .. "that news out. With Keep open on, pop-ups work as always." },
     { key = "scale", label = "Panel size", kind = "slider", min = 0.5, max = 2.0, step = 0.05, fmt = Widgets.percent,
       info = "Makes the whole panel (and its tab) bigger or smaller. 100% is the normal size." },
     { key = "bgAlpha", label = "Background darkness", kind = "slider", min = 0, max = 1, step = 0.05,

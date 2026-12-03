@@ -1,9 +1,10 @@
 -- The crew tab (2026-11-23, replaces the minimized title bar): the pure rules (PanelLogic: view, hover, the tab's
 -- place, marks, how long news stays, the slide; FeedLogic: news-only kinds, the queue's own lengths), then the panel
 -- tucked into its tab: hover and click, the slide, news sliding out (plain 5 s, with a button 12 s), the mouse holding
--- it, the missed count and glow, scope, fights, layer / run-off / calendar news, the pop-ups it may replace, the Keep
--- open switch and its other ways in, dragging the tab, the right edge, scale and Hall of Shame width, and the first run
--- for an existing user.
+-- it, the missed count and glow, scope, fights, layer / run-off / calendar news, pop-ups at the top as before, the
+-- Keep open switch and its other ways in, dragging the tab, the right edge, scale and Hall of Shame width, and the first
+-- run for an existing user. (Most run with "Where alerts appear" on "Top of the screen", where all news is a row; the
+-- cards from the tab, the default since 2026-12-03, are in tests/test_alerts.lua.)
 
 local function tc(W, msg) W.env.SlashCmdList.TWIZCREW(msg) end
 
@@ -13,13 +14,17 @@ local function receive(W, ns, sender, msgType, fields)
   end
 end
 
--- Boots with the login quiet time over (a new install: tucked into the tab, the default).
+-- Boots with the login quiet time over (a new install: tucked into the tab, the default). "Where alerts appear" is set
+-- to "Top of the screen": there every piece of news slides out as a row, as before 2026-12-03, which is what most of
+-- these tests are about; the default ("From the crew tab": only news to react to is a row, the rest are cards) is in
+-- tests/test_alerts.lua.
 local function ready(W, before)
   W:fire("ADDON_LOADED", "TwizCrew")
   if before then before() end
   W:fire("PLAYER_LOGIN")
   W.env.TwizCrewDB.modules.panel.settings.noticeScope = "guild" -- these tests are about the tab, not who it is for
   W.env.TwizCrewDB.modules.panel.settings.showNoAddon = false -- friends who talk, not "no addon" rows
+  W.env.TwizCrewDB.modules.panel.settings.alerts = "top" -- (every news slides out as a row)
   W:fire("PLAYER_ENTERING_WORLD")
   W:advance(40)
 end
@@ -343,6 +348,7 @@ return {
       W:fire("ADDON_LOADED", "TwizCrew")
       W:fire("PLAYER_LOGIN")
       W.env.TwizCrewDB.modules.panel.settings.noticeScope = "guild"
+      W.env.TwizCrewDB.modules.panel.settings.alerts = "top"
       W:fire("PLAYER_ENTERING_WORLD")
       W:advance(3)
       ns.Panel.news("runaway", "Frostie")
@@ -551,19 +557,6 @@ return {
       A.eq(ns.Panel.viewForTest(), "tab", "a fight takes news back in")
     end,
 
-    slide_out_off_counts_only = function(ns, A, W)
-      ready(W)
-      ns.Modules.set("panel", "peek", false)
-      friend(W, ns, "Frostie")
-      W:advance(0.3)
-      A.eq(ns.Panel.viewForTest(), "tab")
-      A.eq(ns.Panel.barForTest().missed, 1)
-      ns.Modules.set("panel", "peek", true)
-      receive(W, ns, "Frostie", "MOCK", { t = "Twiz", x = "Grats", k = "g", })
-      W:advance(0.3)
-      A.eq(ns.Panel.viewForTest(), "peek")
-    end,
-
     layer_news_and_its_popups = function(ns, A, W)
       ready(W)
       friend(W, ns, "Frostie")
@@ -572,7 +565,7 @@ return {
       W:advance(1)
       A.eq(ns.Panel.noticeForTest().kind, "otherlayer")
       A.contains(barText(ns), "Frostie is on another layer")
-      A.ok(hasPopup(ns, "Frostie"), "the layer pop-up still shows (the switch is off)")
+      A.ok(hasPopup(ns, "Frostie"), "the layer pop-up shows too (Top of the screen: as before)")
       W:advance(8)
       ns.Bus.fire("LAYER_RELATION", "Frostie", "unknown", "different")
       W:advance(1)
@@ -580,13 +573,9 @@ return {
       ns.Bus.fire("LAYER_RELATION", "Frostie", "different", "same")
       W:advance(0.3)
       A.contains(barText(ns), "Frostie is back on your layer")
-      -- "show news on the tab, not as pop-ups": the layer pop-up is not made
       W:advance(8)
-      ns.Modules.set("panel", "barInstead", true)
-      local before = #ns.Popups.shownForTest()
       ns.Bus.fire("LAYER_RELATION", "Frostie", "same", "different")
       W:advance(1)
-      A.eq(#ns.Popups.shownForTest(), before, "no pop-up")
       A.eq(ns.Panel.noticeForTest().kind, "otherlayer", "the tab has it")
       -- clicking a layer line opens the whole panel
       ns.Panel.noticeClicked()
@@ -628,7 +617,7 @@ return {
     end,
 
     -------------------------------------------------------------------------------------------------- pop-ups
-    popups_as_before_unless_the_switch_is_on = function(ns, A, W)
+    top_of_the_screen_shows_popups_and_the_tab_as_before = function(ns, A, W)
       ready(W)
       friend(W, ns, "Frostie")
       W:advance(4)
@@ -636,42 +625,6 @@ return {
       W:advance(1)
       A.ok(hasPopup(ns, "Frostie is online")); A.ok(hasPopup(ns, "reached level 13"))
       A.ok(ns.Panel.barForTest().missed >= 2, "and the tab too")
-    end,
-
-    the_switch_replaces_online_died_levelup_popups = function(ns, A, W)
-      ready(W)
-      ns.Modules.set("panel", "barInstead", true)
-      friend(W, ns, "Frostie")
-      W:advance(4)
-      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
-      receive(W, ns, "Frostie", "UPDATE", { tg = "DEAD", zn = "Westfall", sz = "" })
-      W:advance(4)
-      A.eq(ns.Popups.shownForTest(), {}, "no pop-ups: the tab shows them")
-      A.ok(ns.Panel.barForTest().missed >= 3)
-    end,
-
-    popups_return_when_kept_open_hidden_or_the_feed_is_off = function(ns, A, W)
-      ready(W)
-      ns.Modules.set("panel", "barInstead", true)
-      ns.Modules.set("panel", "keepOpen", true)
-      friend(W, ns, "Frostie")
-      W:advance(4)
-      A.ok(hasPopup(ns, "Frostie is online"), "kept open: pop-ups as always")
-      ns.Modules.set("panel", "keepOpen", false)
-      ns.Modules.set("panel", "peek", false)
-      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
-      W:advance(1)
-      A.ok(hasPopup(ns, "reached level 13"), "nothing slides out of the tab: the pop-up stays")
-      ns.Modules.set("panel", "peek", true)
-      ns.Modules.setEnabled("activity", false)
-      receive(W, ns, "Frostie", "UPDATE", { lv = "14" })
-      W:advance(1)
-      A.ok(hasPopup(ns, "reached level 14"), "no feed, no news on the tab")
-      ns.Modules.setEnabled("activity", true)
-      ns.Modules.setEnabled("panel", false)
-      receive(W, ns, "Frostie", "UPDATE", { lv = "15" })
-      W:advance(1)
-      A.ok(hasPopup(ns, "reached level 15"), "no tab on screen")
     end,
 
     -------------------------------------------------------------------------------------------------- keep open
@@ -950,19 +903,6 @@ return {
       W:fire("PLAYER_REGEN_ENABLED"); W:advance(1)
       A.ok(ns.Panel.tabStateForTest().shown)
       A.eq(ns.Panel.viewForTest(), "tab", "back as the tab, not the whole panel")
-    end,
-
-    the_switch_does_not_swallow_news_in_a_fight = function(ns, A, W)
-      ready(W)
-      ns.Modules.set("panel", "barInstead", true)
-      friend(W, ns, "Frostie")
-      W:advance(8)
-      W.state.combat = true
-      W:fire("PLAYER_REGEN_DISABLED")
-      receive(W, ns, "Frostie", "UPDATE", { lv = "13" })
-      W:advance(1)
-      A.ok(hasPopup(ns, "reached level 13"), "in a fight nothing slides out, so the pop-up shows")
-      A.eq(ns.Panel.viewForTest(), "tab")
     end,
 
     a_click_right_after_a_hover_open_keeps_it_open = function(ns, A, W)
@@ -1252,7 +1192,7 @@ return {
     -------------------------------------------------------------------------------------------------- after a fight
     after_fight_decides_none_one_or_a_summary = function(ns, A)
       local F = ns.FeedLogic.afterFight
-      local ok = { peek = true, sinceLogin = 100 }
+      local ok = { sinceLogin = 100 }
       local function e(kind, who, extra)
         local x = { kind = kind, who = who, inScope = true }
         for k, v in pairs(extra or {}) do x[k] = v end
@@ -1284,9 +1224,8 @@ return {
       act, got = F({ e("died", "Frostie", { popup = true }), e("calnote", "Irek") }, ok)
       A.eq(act, "push"); A.eq(got.kind, "calnote", "one left: as it is")
       -- a second fight started before the 3 s: wait for its end
-      A.eq(F({ one }, { peek = true, sinceLogin = 100, inCombat = true }), "wait")
-      A.eq(F({ one }, { peek = false, sinceLogin = 100 }), "none", "Slide out news is off")
-      A.eq(F({ one }, { peek = true, sinceLogin = 2 }), "none", "never in the 3 s after login")
+      A.eq(F({ one }, { sinceLogin = 100, inCombat = true }), "wait")
+      A.eq(F({ one }, { sinceLogin = 2 }), "none", "never in the 3 s after login")
     end,
 
     short_lines_for_the_summary = function(ns, A)
@@ -1408,23 +1347,6 @@ return {
       A.eq(ns.Panel.noticeForTest().kind, "fight", "both fights' news together, dead or not")
       A.eq(barText(ns), "2 things happened in that fight")
       A.eq(ns.Log.errors(10), {})
-    end,
-
-    after_a_fight_nothing_slides_when_slide_out_is_off = function(ns, A, W)
-      ready(W)
-      friend(W, ns, "Ginkan")
-      W:advance(12)
-      ns.Modules.set("panel", "peek", false)
-      ns.Panel.barForTest():clearMissed()
-      W.state.combat = true
-      W:fire("PLAYER_REGEN_DISABLED")
-      receive(W, ns, "Ginkan", "MOCK", { t = "Twiz", x = "lol" })
-      W:advance(0.5)
-      W.state.combat = false
-      W:fire("PLAYER_REGEN_ENABLED")
-      W:advance(4)
-      A.eq(ns.Panel.viewForTest(), "tab")
-      A.eq(ns.Panel.barForTest().missed, 1, "counted as before")
     end,
 
     -------------------------------------------------------------------------------------------------- activity tab

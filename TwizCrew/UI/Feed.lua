@@ -53,6 +53,11 @@ function Feed.coloredLine(e)
   return FL.coloredLine(e, function(name) return colorWrap(name, name == e.who and e.class or nil) end)
 end
 
+-- The short form ("Frostie died", "Irek reached 28") with the name in class colour (the red number's tooltip).
+function Feed.shortLine(e)
+  return FL.shortLine(e, function(name) return colorWrap(name, e.class) end)
+end
+
 -- The entry's line with no colour codes.
 function Feed.plainLine(e) return e.line end
 

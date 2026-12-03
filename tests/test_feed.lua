@@ -218,18 +218,53 @@ return {
       A.eq(ns.PanelLogic.missedText(0), ""); A.eq(ns.PanelLogic.missedText(3), "3"); A.eq(ns.PanelLogic.missedText(12), "9+")
     end,
 
-    suppress_popups_only_when_the_tab_shows_them = function(ns, A)
+    suppress_popups_only_for_news_the_tab_shows_as_a_row = function(ns, A)
       local S = ns.FeedLogic.suppressesPopup
-      local on = { tucked = true, tabShown = true, setting = true, takes = true }
-      A.ok(S("online", on)); A.ok(S("death", on)); A.ok(S("levelup", on))
-      A.ok(S("layer_diff", on), "the tab shows layer changes too"); A.ok(S("layer_same", on)); A.ok(S("runaway", on))
+      local on = { tab = true, tucked = true, tabShown = true, takes = true, reactable = true }
+      A.ok(S("death", on)); A.ok(S("levelup", on))
+      A.no(S("layer_diff", on), "layer changes always get their card"); A.no(S("runaway", on))
       A.no(S("roast", on)); A.no(S("meet", on)); A.no(S("qshare", on)); A.no(S("notice", on))
-      A.no(S("death", { tucked = false, tabShown = true, setting = true, takes = true }), "kept open: pop-ups as today")
-      A.no(S("death", { tucked = true, tabShown = false, setting = true, takes = true }), "the tab is not on screen")
-      A.no(S("death", { tucked = true, tabShown = true, setting = false, takes = true }), "the player wants both")
-      A.no(S("death", { tucked = true, tabShown = true, setting = true, takes = false }),
-        "the tab will not have it (quiet time, switched off), so the pop-up stays")
+      for _, k in ipairs({ "tab", "tucked", "tabShown", "takes", "reactable" }) do
+        local c = {}
+        for key, v in pairs(on) do c[key] = v end
+        c[k] = false
+        A.no(S("death", c), k .. " off: the card shows")
+      end
       A.no(S("death", nil))
+    end,
+
+    news_goes_to_a_row_or_a_card = function(ns, A)
+      local R = ns.FeedLogic.newsRoute
+      for _, k in ipairs({ "online", "died", "levelup", "otherlayer", "calnote", "mock" }) do
+        A.eq(R(k, { tab = false, popups = true }), "row", k .. ": top of the screen, as before")
+      end
+      A.eq(R("levelup", { tab = true, reactable = true, popups = true }), "row", "Congrats: the row with its button")
+      A.eq(R("died", { tab = true, reactable = true }), "row")
+      A.eq(R("mock", { tab = true, reactable = true }), "row", "Mock back")
+      for _, k in ipairs({ "online", "died", "levelup", "otherlayer", "samelayer", "runaway" }) do
+        A.eq(R(k, { tab = true, popups = true }), "popup", k .. ": the pop-ups module's card")
+      end
+      A.eq(R("runaway", { tab = true, popups = false }), "row", "no pop-ups module: running off still shows")
+      for _, k in ipairs({ "calnote", "calreply", "mock", "congrats" }) do
+        A.eq(R(k, { tab = true, popups = true }), "card", k .. ": a card the tab asks for")
+      end
+    end,
+
+    missed_lines_newest_first_with_more = function(ns, A)
+      local M = ns.FeedLogic.missedLines
+      local list = {}
+      for i = 1, 7 do list[i] = { kind = "levelup", who = "F" .. i, level = 10 + i } end
+      A.eq(M(list, 7, 5), { "F7 reached 17", "F6 reached 16", "F5 reached 15", "F4 reached 14", "F3 reached 13",
+        "+2 more" })
+      A.eq(M({ { kind = "died", who = "Frostie" } }, 1, 5), { "Frostie died" })
+      A.eq(M({ { kind = "died", who = "Frostie" } }, 30, 5), { "Frostie died", "+29 more" }, "more than are kept")
+      A.eq(M(nil, 0, 5), {})
+      local bar = ns.FeedLogic.newBar({})
+      for i = 1, 25 do bar:addMissed({ kind = "online", who = "F" .. i }) end
+      A.eq(bar.missed, 25); A.eq(#bar.missedList, 20, "the last 20 are kept")
+      A.eq(bar.missedList[20].who, "F25")
+      bar:clearMissed()
+      A.eq(bar.missed, 0); A.eq(bar.missedList, {})
     end,
 
     -------------------------------------------------------------------------------------------------- the real feed
@@ -431,17 +466,15 @@ return {
     reset_to_defaults_covers_the_new_switches_and_keeps_the_list = function(ns, A, W)
       ready(W)
       ns.Modules.set("activity", "chatNews", "all")
-      ns.Modules.set("panel", "peek", false)
+      ns.Modules.set("panel", "alerts", "top")
       ns.Modules.set("panel", "barHover", false)
-      ns.Modules.set("panel", "barInstead", true)
       ns.Modules.set("panel", "keepOpen", true)
       friend(W, ns, "Frostie")
       ns.Modules.resetAll()
       local d = ns.Modules.get("activity").defaults
       for key, value in pairs(d) do A.eq(ns.Modules.setting("activity", key), value, "activity." .. key) end
-      A.eq(ns.Modules.setting("panel", "peek"), true)
+      A.eq(ns.Modules.setting("panel", "alerts"), "tab", "alerts come out of the crew tab")
       A.eq(ns.Modules.setting("panel", "barHover"), true, "the mouse resting on the tab opens it")
-      A.eq(ns.Modules.setting("panel", "barInstead"), false, "pop-ups keep showing unless it is on")
       A.eq(ns.Modules.setting("panel", "keepOpen"), false, "the tab is the default")
       A.eq(#ns.Feed.entries(), 1, "the list is data, not a setting")
     end,

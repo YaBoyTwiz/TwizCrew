@@ -448,9 +448,12 @@ end
 -- Settings that are gone: their keys are deleted from saved data at every start (cheap; also covers data an older
 -- copy wrote back after a roll-back). Most just took a fixed value; two groups became one choice each (below).
 -- panel.theme (v0.4.0's theme picker) went the same day, after the release: Classic is the only look.
+-- panel.peek ("Show news from the tab") and panel.barInstead ("No pop-ups for news the tab shows") became the one choice
+-- panel.alerts ("Where alerts appear") on 2026-12-03 (see alertsSince below).
 DB.REMOVED_KEYS = {
   panel = { "peekSeconds", "showZone", "showStatus", "showQuest", "showXP", "xpText", "xpTooltip", "grow",
-    "questRequests", "tag_DEAD", "tag_LAYER", "tag_COMBAT", "tag_DUNGEON", "tag_TAXI", "tag_AFK", "theme" },
+    "questRequests", "tag_DEAD", "tag_LAYER", "tag_COMBAT", "tag_DUNGEON", "tag_TAXI", "tag_AFK", "theme",
+    "peek", "barInstead" },
   activity = { "chat", "chatOnline", "chatOffline", "chatDied", "chatLevel", "chatCongrats", "chatMock", "chatRoast" },
   popups = { "layerSame", "levelUpSound", "sound", "seconds" },
   roasts = { "weak", "fall", "drown", "again", "deaths", "wipe", "steps", "jumps", "quit", "sound", "mockSound",
@@ -507,6 +510,13 @@ local function simplifySettings(db)
     local sounds = DB.soundsFrom(savedSettings(db, "popups"), savedSettings(db, "roasts"), savedSettings(db, "stats"))
     if news and savedSettings(db, "activity") then savedSettings(db, "activity").chatNews = news end
     if sounds and savedSettings(db, "popups") then savedSettings(db, "popups").sounds = sounds end
+  end
+  -- Once per account (db.alertsSince, 2026-12-03): "Where alerts appear" starts on "From the crew tab" for everyone,
+  -- whatever the old peek / barInstead switches were (owner: the default for everyone, existing users included).
+  if not db.alertsSince then
+    db.alertsSince = true
+    local panel = savedSettings(db, "panel")
+    if panel then panel.alerts = "tab" end
   end
   for id, keys in pairs(DB.REMOVED_KEYS) do
     local saved = savedSettings(db, id)

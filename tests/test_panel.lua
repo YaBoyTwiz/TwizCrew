@@ -276,16 +276,17 @@ return {
       A.ok(d); A.eq(d.name, "Crew panel"); A.eq(d.tier, "module"); A.eq(d.defaultEnabled, true)
       local keys = {}
       for i, s in ipairs(d.settings) do keys[i] = s.key end
-      A.eq(keys, { "noticeScope", "keepOpen", "peek", "barHover", "barInstead", "scale", "bgAlpha", "rowStyle",
+      A.eq(keys, { "noticeScope", "keepOpen", "alerts", "barHover", "scale", "bgAlpha", "rowStyle",
         "shareQuest", "questHeadsUp", "idleAlpha", "locked", "hideInCombat", "hideInInstance", "hideWhenAlone",
         "showNoAddon", "sort", "showSelf", "whatsNew", "about" })
       for _, gone in ipairs({ "peekSeconds", "showZone", "showStatus", "showQuest", "showXP", "xpText", "xpTooltip",
-        "grow", "questRequests", "tag_DEAD", "tag_AFK", "theme" }) do
+        "grow", "questRequests", "tag_DEAD", "tag_AFK", "theme", "peek", "barInstead" }) do
         A.eq(d.defaults[gone], nil, gone .. " is gone")
       end
       A.eq(d.defaults.showOffline, false, "kept: the Offline bar switches it")
       A.eq(d.defaults.showGuildOnline, false, "kept: the Guild online bar switches it")
       A.eq(d.defaults.position, { point = "LEFT", x = 40, y = 100 })
+      A.eq(d.defaults.alerts, "tab", "alerts come out of the crew tab")
       A.eq(d.defaults.scale, 1.0); A.eq(d.defaults.bgAlpha, 0.8); A.eq(d.defaults.rowStyle, "full")
       A.eq(d.defaults.idleAlpha, 0.4); A.eq(d.defaults.showOffline, false); A.eq(d.defaults.showSelf, false); A.eq(d.defaults.sort, "online")
       local sort

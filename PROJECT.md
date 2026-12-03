@@ -1004,9 +1004,9 @@ pulse (no ticker running for it), the tab scaled with the Scale setting, "Keep o
 tack icon (the owner's later word).
 
 **How the old settings map.** `minimized` is gone (deleted from saved settings once); everyone gets the tab, whatever
-it was. `peek` was "Slide out news", `peekSeconds` "How long news stays out" (both gone; see "Alerts from the tab").
-`barHover` is "Open when my mouse rests on the tab", default **on**. `barInstead` ("Show news on the tab, not as
-pop-ups") is gone too (2026-12-03). Grow direction
+it was. `peekSeconds` ("How long news stays out") is gone. `peek` (last called "Show news from the tab") and
+`barInstead` (last called "No pop-ups for news the tab shows") are gone too since 2026-12-03 (see "Alerts from the
+tab"). `barHover` is "Open when my mouse rests on the tab", default **on**. Grow direction
 and lock apply to Keep open mode (their help says so); lock also locks the tab. The old fade settings are gone:
 "See-through when idle" applies to the tab and the kept-open panel. Saved settings hold every default
 (`DB.init` merges them in), so a changed default never reaches an existing user by itself: the first run of this
@@ -1039,21 +1039,30 @@ the written description; what was built:
   `Help.SETTING_LINES["panel:alerts"]`): **From the crew tab** (`"tab"`, the default for everyone) or **Top of the
   screen** (`"top"`: the cards at the top middle exactly as before, fading out, up to `POPUP_MAX` (5), and every piece
   of news also slides out of the tab as a row, i.e. the old default of `peek` on and `barInstead` off). It replaced
-  `peek` ("Show news from the tab") and `barInstead` ("No pop-ups for news the tab shows"). Saved data: once per
+  `peek` ("Show news from the tab", once "Slide out news") and `barInstead` ("No pop-ups for news the tab shows", once
+  "Show news on the tab, not as pop-ups"). Saved data: once per
   account (`db.alertsSince`) `alerts` is set to `"tab"` whatever the two old switches were, and both keys are in
   `DB.REMOVED_KEYS` (deleted at every start). The setting is the panel's, read by Popups even while the panel is off.
 - **Row or card (From the crew tab):** news the player can react to (a level-up with Congrats, a death with Mock, a
   mock or congrats aimed at me with Mock back: `PanelLogic.newsReactable`) slides out as the friend's row with its
   button, as before, and its pop-up is not made (`Panel.suppressesPopup`: only while the panel is tucked, the tab is on
   screen, the whole panel is not out and the activity feed records it; in a fight too, the row then comes after the
-  fight). Everything else is a card only, no row (`FeedLogic.newsRoute`): online, plain deaths and level-ups, layer
-  changes, running off come as the pop-ups module's own cards (their switches as before); news no pop-up covered (a
-  calendar note or an answer on mine, a mock or congrats aimed at me with no Mock button to answer) gets a card the tab
-  asks for (`Popups.news`: the news line, a click opens the calendar or the recent activity list, 5 s). Everything is
-  still counted for the red number. When no row can show (kept open, the panel out or hidden, the activity list off)
-  news to react to gets its card. A pretend friend (test tools) is never congratulated or mocked, so its news always
-  gets its card: the test buttons still show their pop-ups. Running off with the pop-ups module off still slides out
-  as a row (it would show nothing else).
+  fight). For a level-up the "already congratulated" mark is left out of that decision (a new level-up always clears
+  it), so the pop-up's and the row's decisions agree whatever order the handlers run in. Everything else is a card
+  only, no row (`FeedLogic.newsRoute`): online, plain deaths and level-ups, layer changes, running off come as the
+  pop-ups module's own cards (their switches as before); news no pop-up covered (a calendar note or an answer on mine,
+  a mock or congrats aimed at me with no Mock button to answer) gets a card the tab asks for (`Popups.news`: the news
+  line, 5 s; a click does what the news line did: congratulate, whisper, the calendar, the big arrow, else the recent
+  activity list). A mock or congrats aimed at me that the tab took (a row or a card) gets no roast card from the roasts
+  module as well (when the 3D model is off it would show the same words: `Panel.tookAboutMe`). Everything is still
+  counted for the red number. When no row can show (kept open, the panel out or hidden, the activity list off) news to
+  react to gets its card. **Nothing is lost:** a fight that starts while a row is out or waiting keeps those rows for
+  after the fight (`P.fightStarted`); when the tab must drop a row that never showed (the panel hidden while it is out
+  or waiting, the rows waiting behind the one out when the panel is opened, the queue's cap of 8, the fight list's cap
+  of 20, Keep open switched with news kept for after a fight, or no row possible after the fight) it comes out as a
+  `Popups.news` card instead (`P.giveCard`, `P.dropRows`). A pretend friend (test tools) is never congratulated or
+  mocked, so its news always gets its card: the test buttons still show their pop-ups. Running off with the pop-ups
+  module off still slides out as a row (it would show nothing else).
 - **Where the cards hang** (`PopupLogic.place`, `Panel.alertPlace`): beside the tab on the side away from the screen
   edge; the stack grows downward from the tab's top while the tab's middle is in the top half of the screen, else
   upward from its bottom. **While the panel (or a news row) is slid out, the cards hang beyond the holder's outer
@@ -1069,11 +1078,16 @@ the written description; what was built:
   (it used to fade over its last 0.5 s; the total time is the same), then closes (beside the tab every card closes
   itself in its OnUpdate, so none is left behind the tab). The offset comes from `PopupLogic.cardOut`, set by the
   card's OnUpdate (every 0.01 s while it moves, 0.05 s otherwise). Without `SetClipsChildren` the cards show and go
-  at once. **Up to 3** (`TAB_MAX`) stack beside the tab, 4 apart; one more replaces the oldest visible (the old rule
-  with 3). Cards are always solid. The mouse on a card keeps it out; it slides back 0.6 s after the mouse leaves
-  (Claude's call: the same 0.6 s as a news row; the mouse on the tab or holder behind a sliding card does not count).
-  A click does what it did. The mouse on a card never counts as hovering the tab (the cards hang from the screen, not
-  from the tab); moving from a card onto the tab works as usual. Plain frames: creating, moving and showing them in a
+  at once. **Up to 3** (`TAB_MAX`) stack beside the tab, 4 apart; one more replaces the oldest visible one that has
+  been out at least 1.5 s (`MIN_OUT`), but never a quest share request, "asks for N quests" or "Share next quest" (they
+  need a click) and never the card under the mouse; when none may go, the new card waits its turn (at most 6 wait,
+  oldest dropped past that), in order, and comes out when a place frees or a card has been out long enough (review
+  fix: before, a burst flashed past in 0 s and a share request could be pushed out). Cards are always solid. A card
+  takes the mouse only when it is all the way out (`EnableMouse` off while it slides, so a card lying under the tab
+  or over a row's button never takes their click). The mouse on a card keeps it out; it slides back 0.6 s after the
+  mouse leaves (Claude's call: the same 0.6 s as a news row). The mouse on a card also keeps the slid-out panel out
+  and a news row out (the cards hang from them and must not move away under the mouse: `Popups.mouseOnCard`), but
+  never hover-opens a tucked panel; moving from a card onto the tab works as usual. A click does what it did. Plain frames: creating, moving and showing them in a
   fight is fine. In a fight they slide out like any other time.
 - **Unchanged:** sounds, durations, the per-kind switches, the login quiet time, `Popups.shownSince`, the test window's
   sample pop-ups (now beside the tab), every caller (roasts, quest shares and asks, the quest heads-up, meet-ups,

@@ -1155,13 +1155,19 @@ ding`, `death`, `online`, `layer`, `roast`, `congrats in`). Riskiest first.
    death as their row with **Mock** and no card; a mock at you as their row with **Mock back**. Coming online, layer
    changes, running off, a calendar note: a card each and no row. Nothing shows twice.
 5. **Stacking and places.** Press Roast, Ding, Layer and Roast quickly: three cards stack beside the tab, the
-   fourth replaces the oldest. Drag the tab near the bottom: they stack upward; to the right edge: they slide out to
+   fourth waits a moment and then replaces the oldest (a quest share request or the card under your mouse is never
+   replaced). Drag the tab near the bottom: they stack upward; to the right edge: they slide out to
    the left; everything stays on screen. Rest the mouse so the panel slides out, then press a button: the card comes
    out beyond the panel's outer edge and never covers it. Turn **Keep open** on: cards come out of the panel's side
-   away from the screen edge, from its top (drag the panel to the other half and try again). **Hide panel** (the
+   away from the screen edge, from its top (drag the panel to the other half and try again; with a wide panel, Scale
+   at 200% or the Hall of Shame open, close to a screen edge: do the cards ever sit over the panel? Tell Claude).
+   With the panel slid out, rest the mouse on a card: the panel stays out and the card does not move. **Hide panel** (the
    tab's menu): cards come from the screen edge where the tab was. `/tc show` to bring it back.
 6. **Fights.** In a fight a friend comes online: the card slides out at once. A friend levels up in the fight: no
-   card; about 3 seconds after the fight their row with Congrats slides out. Nothing from the fight is said twice.
+   card; about 3 seconds after the fight their row with Congrats slides out. A friend levels up and you pull a mob
+   while their row is out: the row comes back after the fight. Nothing from the fight is said twice.
+6b. **Clicks through a sliding card.** Click the tab, or a row's Congrats button, exactly while a card slides out
+   over it: the tab or the button gets the click, not the card (if the card's action fires, tell Claude).
 7. **See-through.** With **Fade when I'm not using it** below 100%, the faint tab turns solid while a card is out
    and fades back about a second after the last one. Cards are never see-through.
 8. **The setting.** `/tc` Basics: **Where alerts appear**, From the crew tab (it should say so for you even if you

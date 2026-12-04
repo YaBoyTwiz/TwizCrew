@@ -14,6 +14,14 @@ local LINE_H = 18
 local LINES = 20 -- lines shown at once; the mouse wheel scrolls
 
 Changelog.HISTORY = {
+  { ver = "0.4.4", date = "2026-12-04", lines = {
+    "Alerts no longer pop up in the middle of your screen. They slide out of the crew tab and back in.",
+    "  Up to three show at once. A quest share request stays until you answer it.",
+    "  Rest your mouse on the red number on the tab to read what happened, without opening the panel.",
+    "Each piece of news now shows once: a friend's row with Congrats or Mock, or a card. Never both.",
+    "  News cut short by a fight comes back when the fight is over.",
+    "Liked the old place? Settings, Basics, \"Where alerts appear\": Top of the screen.",
+  } },
   { ver = "0.4.3", date = "2026-11-24", lines = {
     "A friend's quests are now colour coded: green you can get, blue you both have, grey you did, red can't be shared.",
     "  Each kind has its own small mark, and a key at the bottom of the window explains them.",

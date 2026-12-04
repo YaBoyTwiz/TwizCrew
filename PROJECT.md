@@ -13,6 +13,8 @@ the owner's **guild**: copies talk through the guild and only guild members are 
 
 ## Where we are (started 2026-11-05, newest entry first; each entry carries its own date)
 
+- **v0.4.4 released (2026-12-04, owner: "release it"):** alerts from the crew tab with its review fixes. Released
+  without an in-game try. No addon files added, so `RESTART_SINCE` stays 0.4.2.
 - **Alerts come out of the crew tab (2026-12-03, owner: "one of the issues people dont like, the alerts currently pop
   up in the middle of the screen and can block player views, also ... while its minimized players only see that they
   have a notification, but it doesnt tell them anything until they hit the button. i think i would like alerts and

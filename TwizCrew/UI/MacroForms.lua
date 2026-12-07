@@ -172,6 +172,7 @@ end
 local function pickValue(value, item)
   local fn = pickFn
   picker:Hide()
+  P.popoversChanged()
   if fn and value and value ~= "" then fn(value, item and true or nil) end
 end
 
@@ -272,6 +273,7 @@ local function buildPicker()
   bot:SetSize(110, 20)
   bot:SetPoint("LEFT", top, "RIGHT", 6, 0)
   picker:Hide()
+  P.addPopover(picker)
 end
 
 -- Opens the spell picker. fn(value, isItem): value as the macro writes it ("Frostbolt", "Frostbolt(Rank 3)", "13").
@@ -284,6 +286,7 @@ function P.pickSpell(fn)
   picker.typed:SetText("")
   drawPicker()
   picker:Show()
+  P.popoversChanged()
   if picker.Raise then picker:Raise() end
 end
 
@@ -322,23 +325,27 @@ local function buildRecipes()
     r.desc:SetText(recipe.desc)
     script(r, "OnClick", function()
       recipeList:Hide()
+      P.popoversChanged()
       MacroWindow.pickRecipe(recipe.id)
     end)
     recipeList.rows[i] = r
   end
   recipeList:Hide()
+  P.addPopover(recipeList)
 end
 
 function P.openRecipes()
   if not recipeList then buildRecipes() end
   if picker then picker:Hide() end
   recipeList:Show()
+  P.popoversChanged()
   if recipeList.Raise then recipeList:Raise() end
 end
 
 function P.closePopovers()
   if picker then picker:Hide() end
   if recipeList then recipeList:Hide() end
+  P.popoversChanged()
   if Widgets.closeMenu then Widgets.closeMenu() end
 end
 
@@ -354,7 +361,12 @@ local function changed() P.draw() end
 -- A new line of this kind (from the kind menu); old: the line it replaces (its rules or its text are kept).
 local function newLine(kind, old)
   if kind == "cast" or kind == "use" then
-    local rules = old and old.kind == "cast" and old.rules or { L.newRule(nil, {}, "") }
+    local rules = { L.newRule(nil, {}, "") }
+    if old and old.kind == "cast" then rules = old.rules
+    elseif old and old.rules and #old.rules > 0 then -- (another kind's rules keep their who and conditions)
+      rules = {}
+      for _, r in ipairs(old.rules) do rules[#rules + 1] = L.newRule(r.unit, r.conds, "") end
+    end
     return { kind = "cast", use = kind == "use" or nil, rules = rules }
   elseif kind == "castsequence" then
     return { kind = "castsequence", reset = { "target", "combat" }, spells = {} }
@@ -363,7 +375,7 @@ local function newLine(kind, old)
   end
   local rules = {}
   if old and old.rules then
-    for _, r in ipairs(old.rules) do rules[#rules + 1] = { unit = L.SIMPLE[kind].who and r.unit or nil, conds = r.conds } end
+    for _, r in ipairs(old.rules) do rules[#rules + 1] = { unit = r.unit, conds = r.conds } end
   end
   if kind == "stopmacro" and #rules == 0 then rules[1] = L.newRule(nil, { L.cond("combat") }) end
   return { kind = kind, rules = rules }
@@ -675,14 +687,14 @@ local function fillEditor(r, e)
   if e.kind == "tip" then
     label(r, "The button shows", 0, 120, C.title)
     local t = sp.tooltip or "auto"
-    local shown = t == "none" and "Nothing (a plain icon)" or t == "text" and safe(sp.tooltipText or "")
+    local shown = t == "none" and "No tooltip line" or t == "text" and safe(sp.tooltipText or "")
       or "What it will cast"
     local b
     b = button(r, 1, shown, 122, 260, function()
       menu(b, {
         { label = "What it will cast", onClick = function() E.setTooltip("auto") end },
         { label = "One spell...", onClick = function() P.pickSpell(function(val) E.setTooltip("text", val) end) end },
-        { label = "Nothing (a plain icon)", onClick = function() E.setTooltip("none") end },
+        { label = "No tooltip line", onClick = function() E.setTooltip("none") end },
       })
     end)
     return
@@ -703,7 +715,8 @@ local function fillEditor(r, e)
     button(r, 4, "X", 356, 24, function() E.removeLine(e.i) end)
   elseif e.kind == "rule" then
     local rule = l.rules[e.j]
-    local who = l.kind == "cast" or (L.SIMPLE[l.kind] and L.SIMPLE[l.kind].who)
+    -- every rule shows its "who": in a line without one (Stop the macro if...) it is whose conditions are looked at
+    local who = true
     label(r, e.j == 1 and "If" or "Or", 14, 30, C.muted)
     local x = 44
     if who then
@@ -718,7 +731,7 @@ local function fillEditor(r, e)
       x = x + 124
     end
     local cb
-    cb = button(r, 2, condsLabel(rule.conds), x, l.kind == "cast" and 150 or 240, function()
+    cb = button(r, 2, condsLabel(rule.conds), x, l.kind == "cast" and 150 or 280, function()
       local items = { { label = "Add a condition...", onClick = function()
         P.addCondMenu(cb, who, function(c) E.addCond(e.i, e.j, c) end)
       end } }
@@ -729,7 +742,7 @@ local function fillEditor(r, e)
       end
       menu(cb, items)
     end)
-    x = x + (l.kind == "cast" and 154 or 244)
+    x = x + (l.kind == "cast" and 154 or 284)
     if l.kind == "cast" then
       button(r, 3, spellLabel(rule.spell), x, 130, function()
         P.pickSpell(function(val, item) E.setSpell(e.i, e.j, val, item) end)

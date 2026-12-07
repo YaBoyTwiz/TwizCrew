@@ -145,17 +145,35 @@ local function splitLines(s)
   end
 end
 
--- "Frostbolt(Rank 3)" -> "Frostbolt", 3; anything else -> itself, nil.
+-- "Frostbolt(Rank 3)" -> "Frostbolt", 3; "Faerie Fire (Feral)()" -> "Faerie Fire (Feral)", nil (the empty "()" that
+-- stops the game reading "(Feral)" as a rank); anything else -> itself, nil.
 function L.splitRank(s)
   s = tostring(s or "")
   local name, rank = s:match("^(.-)%(Rank (%d+)%)$")
   if name and name ~= "" then return name, tonumber(rank) end
+  local bare = s:match("^(.+%))%(%)$")
+  if bare then return bare, nil end
   return s, nil
 end
 
+-- A spell as the macro writes it: "Frostbolt(Rank 3)"; a name ending in ")" without a rank gets "()" so the game
+-- does not take its last brackets for a rank ("Faerie Fire (Feral)()").
 function L.spellText(name, rank)
   name = tostring(name or "")
-  if rank and name ~= "" then return name .. "(Rank " .. rank .. ")" end
+  if name == "" then return name end
+  if rank then return name .. "(Rank " .. rank .. ")" end
+  if name:sub(-1) == ")" then return name .. "()" end
+  return name
+end
+
+-- A picked spell value ("Faerie Fire (Feral)", "Frostbolt(Rank 3)") as the macro writes it.
+function L.spellName(s) return L.spellText(L.splitRank(s)) end
+
+-- A name the game takes: anything but empty. Letters around spaces are trimmed; a name of only spaces (a common way
+-- to hide the name on the bar) stays as it is.
+function L.cleanName(name)
+  name = tostring(name or "")
+  if name:find("%S") then name = name:gsub("^%s+", ""):gsub("%s+$", "") end
   return name
 end
 
@@ -233,7 +251,9 @@ function L.lineText(line)
   if k == "castsequence" then
     local args = ""
     if line.reset and #line.reset > 0 then args = "reset=" .. table.concat(line.reset, "/") end
-    local spells = table.concat(line.spells or {}, ", ")
+    local names = {}
+    for i, sp in ipairs(line.spells or {}) do names[i] = L.spellName(sp) end
+    local spells = table.concat(names, ", ")
     if spells ~= "" then args = args == "" and spells or (args .. " " .. spells) end
     return withArgs("/castsequence", args)
   end
@@ -248,7 +268,11 @@ end
 function L.tooltipLine(spec)
   local t = spec.tooltip or "auto"
   if t == "none" then return nil end
-  if t == "text" and spec.tooltipText and spec.tooltipText ~= "" then return "#showtooltip " .. spec.tooltipText end
+  if t == "text" and spec.tooltipText and spec.tooltipText ~= "" then
+    local text = spec.tooltipText
+    if not text:find("[%[;]") then text = L.spellName(text) end -- (a plain name: its "()" when it needs one)
+    return "#showtooltip " .. text
+  end
   return "#showtooltip"
 end
 
@@ -323,6 +347,7 @@ local function spellWords(spell, rank)
   if spell == "14" then return "your bottom trinket" end
   if L.isSlot(spell) then return "the item in slot " .. spell end
   if spell == nil or spell == "" then return "(no spell picked)" end
+  spell = spell:gsub("^!", "") -- ("!Prowl": the "!" only stops a second press turning it off)
   if rank then return spell .. " (Rank " .. rank .. ")" end
   return spell
 end
@@ -331,29 +356,33 @@ local function capital(s) return (s:gsub("^%l", string.upper)) end
 
 local function explainCast(line, opts, verb)
   verb = verb or (line.use and "Uses " or "Casts ")
-  local pieces, lastSpell = {}, nil
+  local out, lastSpell, lastWhere, lastHadIf = "", nil, nil, false
   for i, r in ipairs(line.rules or {}) do
-    local words = {}
     local s = L.spellText(r.spell, r.rank)
-    if i == 1 then words[1] = verb .. spellWords(r.spell, r.rank)
-    elseif s ~= lastSpell then words[1] = spellWords(r.spell, r.rank) end
-    lastSpell = s
     local conds = r.conds or {}
-    local subject = "your target"
+    local subject, where = "your target", ""
     if r.unit then
-      words[#words + 1] = "on " .. UNIT[r.unit].phrase
-      subject = "it"
+      where, subject = "on " .. UNIT[r.unit].phrase, "it"
     elseif hasUnitCond(conds) then
-      words[#words + 1] = "on your target"
-      subject = "it"
+      where, subject = "on your target", "it"
     end
     local cw = condWords(conds, subject, opts)
-    if cw ~= "" then words[#words + 1] = "if " .. cw end
-    if #words == 0 then words[1] = "the normal way" end
-    pieces[#pieces + 1] = table.concat(words, " ")
+    if i > 1 and s == lastSpell and where == lastWhere and cw ~= "" and lastHadIf then
+      -- the same spell on the same one, another reason: "if you are stealthed or if you hold Shift"
+      out = out .. " or if " .. cw
+    else
+      local words = {}
+      if i == 1 then words[1] = verb .. spellWords(r.spell, r.rank)
+      elseif s ~= lastSpell then words[1] = spellWords(r.spell, r.rank) end
+      if where ~= "" then words[#words + 1] = where end
+      if cw ~= "" then words[#words + 1] = "if " .. cw end
+      if #words == 0 then words[1] = "the normal way" end
+      out = out .. (i > 1 and "; if not, " or "") .. table.concat(words, " ")
+    end
+    lastSpell, lastWhere, lastHadIf = s, where, cw ~= ""
   end
-  if #pieces == 0 then return (line.use and "Uses" or "Casts") .. " nothing yet (pick a spell)." end
-  return table.concat(pieces, "; if not, ") .. "."
+  if out == "" then return (line.use and "Uses" or "Casts") .. " nothing yet (pick a spell)." end
+  return out .. "."
 end
 
 local SIMPLE_WORDS = {
@@ -371,9 +400,9 @@ local function explainSimple(line, opts)
   local function action(unit)
     local phrase = unit and UNIT[unit] and UNIT[unit].phrase or "your target"
     if not s.who then return base, phrase end
+    if line.arg and line.arg ~= "" then return base:format(line.arg), phrase end
     if line.kind == "focus" and unit == "focus" then return base:format("your target"), phrase end
-    local who = line.arg and line.arg ~= "" and line.arg or phrase
-    return base:format(who), "it"
+    return base:format(phrase), "it"
   end
   local rules = line.rules or {}
   if #rules == 0 then
@@ -387,9 +416,10 @@ local function explainSimple(line, opts)
     local words = {}
     if a ~= lastAction then words[1] = (lastAction and a:gsub("^%u", string.lower) or a) end
     lastAction = a
-    words[#words + 1] = cw ~= "" and ("if " .. cw) or "always"
-    pieces[#pieces + 1] = table.concat(words, " ")
+    if cw ~= "" then words[#words + 1] = "if " .. cw end
+    if #words > 0 then pieces[#pieces + 1] = table.concat(words, " ") end
   end
+  if #pieces == 0 then return (action(nil)) .. "." end
   return table.concat(pieces, "; or ") .. "."
 end
 
@@ -446,10 +476,11 @@ function L.check(spec)
   local out = {}
   local function add(text, block) out[#out + 1] = { text = text, block = block or nil } end
   local name = tostring(spec.name or "")
-  if name:match("^%s*$") then add("Give it a name.", true)
+  if name == "" then add("Give it a name (a single space is fine too).", true)
   elseif letters(name) > L.MAX_NAME then
     add("The name is too long: " .. letters(name) .. " of " .. L.MAX_NAME .. " letters.", true)
   end
+  for _, need in ipairs(spec.needs or {}) do add(need, true) end -- (a recipe's pick that is missing)
   local lines = spec.lines or {}
   if #lines == 0 then add("Add at least one line.", true) end
   local len = L.length(spec)
@@ -684,7 +715,10 @@ function L.parse(text, name, scope)
     spec.tooltip, first = "auto", 2
   else
     local tip = lines[1]:match("^#showtooltip (.+)$")
-    if tip then spec.tooltip, spec.tooltipText, first = "text", tip, 2 end
+    if tip then
+      spec.tooltip, spec.tooltipText, first = "text", tip, 2
+      if L.tooltipLine(spec) ~= lines[1] then spec.tooltip, spec.tooltipText, first = "none", nil, 1 end
+    end
   end
   for i = first, #lines do spec.lines[#spec.lines + 1] = L.parseLine(lines[i]) end
   return spec
@@ -695,7 +729,7 @@ end
 function L.spellsIn(spec, items)
   local out, seen = {}, {}
   local function add(s)
-    local name = L.splitRank(s)
+    local name = L.splitRank(s):gsub("^!", "")
     if name ~= "" and not L.isSlot(name) and not seen[name] then seen[name] = true; out[#out + 1] = name end
   end
   for _, line in ipairs(spec.lines or {}) do

@@ -58,8 +58,9 @@ R.COMMON = {
   { key = "cancelform", kind = "check", label = "Leave my form first" },
   { key = "startattack", kind = "check", label = "Start attacking too" },
   { key = "tip", kind = "choice", label = "The button shows", choices = { { "best", "The best fit" },
-    { "auto", "What it will cast" }, { "spell", "One spell" }, { "none", "Nothing (a plain icon)" } } },
-  { key = "tipSpell", kind = "spell", label = "The spell it shows", when = function(v) return v.tip == "spell" end },
+    { "auto", "What it will cast" }, { "spell", "One spell" }, { "none", "No tooltip line" } } },
+  { key = "tipSpell", kind = "spell", label = "The spell it shows", optional = true,
+    when = function(v) return v.tip == "spell" end },
 }
 
 -- The "who" choices of the second spell (Two things on one press) and of Leave form.
@@ -79,7 +80,7 @@ R.LIST = {
     build = function(v) return { castLine(v, "spell", smartFriend(v.spell, v.skipDead)) } end },
 
   { id = "mouse", label = "Under my mouse first",
-    desc = "Casts on whoever is under your mouse, without changing your target; else your target, else you.",
+    desc = "Casts on whoever is under your mouse, without changing your target; if no one is, on your target.",
     fields = { { key = "spell", kind = "spell", label = "Spell" },
       { key = "side", kind = "choice", label = "For", choices = { { "friend", "Friends" }, { "enemy", "Enemies" } } } },
     defaults = { side = "friend" }, tip = "spell",
@@ -90,17 +91,24 @@ R.LIST = {
   { id = "either", label = "One spell or another",
     desc = "Casts one spell when something is true (stealthed, swimming...), another when it isn't.",
     fields = { { key = "branches", kind = "branches", label = "If" },
-      { key = "spell", kind = "spell", label = "Otherwise" } },
+      { key = "spell", kind = "spell", label = "Otherwise", optional = true } },
     defaults = { branches = { { cond = cond("stealth") } } },
     build = function(v)
       local rules = {}
-      for _, b in ipairs(v.branches or {}) do
-        if b.cond then rules[#rules + 1] = castRule(nil, { L.copy(b.cond) }, b.spell) end
+      for _, b in ipairs(v.branches or {}) do -- (a row without its condition or its spell is left out)
+        if b.cond and (b.spell or "") ~= "" then rules[#rules + 1] = castRule(nil, { L.copy(b.cond) }, b.spell) end
       end
-      rules[#rules + 1] = castRule(nil, {}, v.spell)
+      if (v.spell or "") ~= "" then rules[#rules + 1] = castRule(nil, {}, v.spell) end
       return { castLine(v, "spell", rules) }
     end,
-    main = function(v) return v.spell end },
+    needs = function(v)
+      for _, b in ipairs(v.branches or {}) do if b.cond and (b.spell or "") ~= "" then return nil end end
+      return "Pick when and which spell for the first \"If\" row."
+    end,
+    main = function(v)
+      if (v.spell or "") ~= "" then return v.spell end
+      for _, b in ipairs(v.branches or {}) do if (b.spell or "") ~= "" then return b.spell end end
+    end },
 
   { id = "form", label = "Right form first, then cast",
     desc = "First press: changes to the form you need. Next press: casts the spell.",
@@ -126,7 +134,7 @@ R.LIST = {
     end,
     -- in a fight it shows the fight spell, else the other one
     tipText = function(v)
-      if v.fight then return "[combat] " .. tostring(v.fightSpell or "") .. "; " .. tostring(v.spell or "") end
+      if v.fight then return "[combat] " .. L.spellName(v.fightSpell) .. "; " .. L.spellName(v.spell) end
       return v.spell
     end },
 
@@ -246,6 +254,26 @@ function R.main(recipe, v)
   return v.spell
 end
 
+-- What the form still needs before Create: { "Pick a spell for \"Spell\".", ... } (plain lines that stop Create).
+function R.needs(recipe, values)
+  local v, out = values or {}, {}
+  for _, f in ipairs(R.fields(recipe, v)) do
+    if not f.optional then
+      local x = v[f.key]
+      if f.kind == "spell" and (x == nil or x == "") then
+        out[#out + 1] = "Pick a spell for \"" .. f.label .. "\"."
+      elseif f.kind == "form" and type(x) ~= "table" then
+        out[#out + 1] = "Pick a form for \"" .. f.label .. "\"."
+      elseif f.kind == "spells" and (type(x) ~= "table" or #x == 0) then
+        out[#out + 1] = "Add at least one spell to the sequence."
+      end
+    end
+  end
+  local more = recipe.needs and recipe.needs(v)
+  if more then out[#out + 1] = more end
+  return out
+end
+
 -- A recipe's answers -> a spec. The name: v.name, else the main spell (cut to the name limit, rank taken off).
 function R.build(recipe, values)
   local v = values or {}
@@ -257,6 +285,8 @@ function R.build(recipe, values)
   if v.startattack then add("startattack") end
   for _, line in ipairs(recipe.build(v)) do lines[#lines + 1] = line end
   local spec = { lines = lines, scope = v.scope or "char", recipe = recipe.id, values = L.copy(v) }
+  local needs = R.needs(recipe, v)
+  if #needs > 0 then spec.needs = needs end
   local main = R.main(recipe, v)
   local tip = v.tip or "best"
   if tip == "best" then

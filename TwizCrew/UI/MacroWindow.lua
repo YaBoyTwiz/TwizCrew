@@ -135,7 +135,7 @@ local function newListRow(i)
   if r.drag.RegisterForDrag then r.drag:RegisterForDrag("LeftButton") end
   local function pick()
     local e = rawget(r, "tcEntry")
-    if e and e.kind == "macro" then MacroWindow.pickup(e.entry.scope, e.entry.name) end
+    if e and e.kind == "macro" then MacroWindow.pickup(e.entry) end
   end
   script(r.drag, "OnClick", pick)
   script(r.drag, "OnDragStart", pick)
@@ -145,19 +145,19 @@ local function newListRow(i)
   if r.text.SetWordWrap then r.text:SetWordWrap(false) end
   r.del = Widgets.button(r, "X", function()
     local e = rawget(r, "tcEntry")
-    if e and e.kind == "macro" then MacroWindow.askDelete(e.entry.scope, e.entry.name) end
+    if e and e.kind == "macro" then MacroWindow.askDelete(e.entry) end
   end, "danger", FEATURE, "macroDelete")
   r.del:SetSize(22, 18)
   r.del:SetPoint("RIGHT", r, "RIGHT", -2, 0)
   r.send = Widgets.button(r, "Send", function()
     local e = rawget(r, "tcEntry")
-    if e and e.kind == "macro" then MacroWindow.chooseFriend(r.send, e.entry.scope, e.entry.name) end
+    if e and e.kind == "macro" then MacroWindow.chooseFriend(r.send, e.entry) end
   end, nil, FEATURE, "macroSend")
   r.send:SetSize(42, 18)
   r.send:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
   r.edit = Widgets.button(r, "Edit", function()
     local e = rawget(r, "tcEntry")
-    if e and e.kind == "macro" then MacroWindow.edit(e.entry.scope, e.entry.name)
+    if e and e.kind == "macro" then MacroWindow.edit(e.entry)
     elseif e and e.kind == "incoming" then MacroWindow.openIncoming(e.item.id) end
   end, nil, FEATURE)
   r.edit:SetSize(40, 18)
@@ -177,7 +177,7 @@ local function newListRow(i)
 end
 
 local function isEditing(e)
-  return S.mode == "edit" and S.orig and S.orig.scope == e.scope and S.orig.name == e.name
+  return S.mode == "edit" and S.orig and S.orig.index == e.index and S.orig.name == e.name
 end
 
 local function fillListRow(r, e)
@@ -270,7 +270,9 @@ local function drawPreview()
   elseif recipe and recipe.paste and not S.custom then
     local _, fixes, warnings = L.clean(S.paste)
     for _, f in ipairs(fixes) do lines[#lines + 1] = "|cff40e060Fixed: " .. safe(f) .. "|r" end
-    for _, w in ipairs(warnings) do lines[#lines + 1] = "|cffffcc66" .. safe(w) .. "|r" end
+    for _, w in ipairs(warnings) do -- ("does not start with / or #" is already in the problems above)
+      if not w:find("does not start with / or #", 1, true) then lines[#lines + 1] = "|cffffcc66" .. safe(w) .. "|r" end
+    end
   end
   problemsFs:SetText(table.concat(lines, "\n"))
   local label = S.mode == "incoming" and "Add it" or S.mode == "edit" and "Save changes" or "Create macro"
@@ -480,6 +482,39 @@ local function build()
   frame:Hide()
 end
 
+------------------------------------------------------------------------------------------------------- Escape
+-- The game's Escape hides every shown frame named in UISpecialFrames at once. So while a small window of ours is open
+-- over this one (the spell picker, the recipe list, "Delete the macro?"), this window is taken off that list: one
+-- Escape closes the small one, the next closes this one. It goes back on the list a moment after the small one closed
+-- (not at once: the game may be walking the list right then).
+local popovers = {}
+local function specialIndex(name)
+  if type(UISpecialFrames) ~= "table" then return nil end
+  for i, n in ipairs(UISpecialFrames) do if n == name then return i end end
+end
+function P.popoverShown()
+  for _, f in ipairs(popovers) do if f:IsShown() then return true end end
+  return false
+end
+function P.popoversChanged()
+  if type(UISpecialFrames) ~= "table" then return end
+  if P.popoverShown() then
+    local i = specialIndex("TwizCrewMacros")
+    if i then table.remove(UISpecialFrames, i) end
+    return
+  end
+  local function back()
+    if not P.popoverShown() and not specialIndex("TwizCrewMacros") then table.insert(UISpecialFrames, "TwizCrewMacros") end
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0, function() ns.Log.safe(FEATURE, back) end) else back() end
+end
+-- A small window over this one (it must be named in UISpecialFrames itself).
+function P.addPopover(f)
+  popovers[#popovers + 1] = f
+  script(f, "OnShow", P.popoversChanged)
+  script(f, "OnHide", P.popoversChanged)
+end
+
 ------------------------------------------------------------------------------------------------------- confirm
 local function buildConfirm()
   confirmBox = T.frame("Frame", "TwizCrewMacroConfirm", UIParent)
@@ -500,6 +535,7 @@ local function buildConfirm()
   no:SetPoint("RIGHT", yes, "LEFT", -6, 0)
   if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "TwizCrewMacroConfirm") end
   confirmBox:Hide()
+  P.addPopover(confirmBox)
 end
 
 ------------------------------------------------------------------------------------------------------- actions
@@ -576,12 +612,37 @@ function MacroWindow.changeDetails()
   draw()
 end
 
--- Opens an existing macro: its spec when the builder made it and nobody changed its text, else its text read back.
-function MacroWindow.edit(scope, name)
-  local e = ns.Macros.find(scope, name)
-  if not e then P.say("That macro is gone.", RED); draw(); return false end
+-- The game keeps each list in name order, so the macro the window is changing can move to another slot when another
+-- macro is made, renamed or deleted: follow it when exactly one macro still has its name and text (else Save refuses
+-- with "Your macro list changed").
+function P.followOrig()
+  local o = S.mode == "edit" and S.orig
+  if not o or ns.Macros.confirm(o) then return end
+  local found
+  for _, e in ipairs(ns.Macros.list()[o.scope == "account" and "account" or "char"]) do
+    if e.name == o.name and e.body == o.body then
+      if found then return end -- (two the same: can't tell which)
+      found = e
+    end
+  end
+  if found then S.orig = ns.Macros.ref(found) end
+end
+
+-- The action a row's macro was clicked for: its slot must still hold what the row showed (several macros may share a
+-- name). Else the line "Your macro list changed. Look again." and a fresh list.
+local function checked(ref)
+  local e, why = ns.Macros.confirm(ref)
+  if not e then P.say(why, RED); draw() end
+  return e
+end
+
+-- Opens an existing macro (a row's entry, or { scope, name, index, body }): its spec when the builder made it and
+-- nobody changed its text, else its text read back.
+function MacroWindow.edit(ref)
+  local e = checked(ref)
+  if not e then return false end
   local spec = ns.Macros.specFor(e)
-  S.mode, S.orig, S.incoming = "edit", { scope = e.scope, name = e.name }, nil
+  S.mode, S.orig, S.incoming = "edit", ns.Macros.ref(e), nil
   S.scope, S.name, S.nameTouched = e.scope, e.name, true
   local recipe = spec.recipe and R.get(spec.recipe)
   if recipe and not recipe.custom and not recipe.paste and type(spec.values) == "table" then
@@ -597,7 +658,7 @@ end
 
 -- A free name like "Name 2" when "Name" is taken (for a friend's macro).
 local function freeName(scope, name)
-  if not ns.Macros.find(scope, name) then return name end
+  if not name:find("%S") or not ns.Macros.find(scope, name) then return name end
   for n = 2, 9 do
     local try = ns.Util.truncateUTF8(name, L.MAX_NAME - 2) .. " " .. n
     if not ns.Macros.find(scope, try) then return try end
@@ -610,11 +671,11 @@ function MacroWindow.press()
   local spec = P.currentSpec()
   if S.mode == "incoming" then
     local id = S.incoming
-    spec.name = freeName("char", spec.name)
-    local ok, why = ns.Macros.create(spec)
-    if not ok then P.say(why, RED); drawPreview(); return false end
+    spec.name = freeName("char", L.cleanName(spec.name))
+    local ok, made = ns.Macros.create(spec)
+    if not ok then P.say(made, RED); drawPreview(); return false end
     ns.MacroShare.drop(id)
-    S.mode, S.orig, S.incoming = "edit", { scope = "char", name = spec.name }, nil
+    S.mode, S.orig, S.incoming = "edit", ns.Macros.ref(made), nil
     S.custom, S.spec, S.recipe, S.name, S.nameTouched = true, L.copy(spec), "custom", spec.name, true
     if P.resetForm then P.resetForm() end
     P.say("Added " .. spec.name .. ". Drag its icon (left) to a bar.", GOLD)
@@ -622,16 +683,20 @@ function MacroWindow.press()
     return true
   end
   if S.mode == "edit" then
-    local ok, why = ns.Macros.save(S.orig, spec)
-    if not ok then P.say(why, RED); drawPreview(); return false end
-    S.orig = { scope = S.orig.scope, name = spec.name }
+    local ok, now = ns.Macros.save(S.orig, spec)
+    if not ok then
+      P.say(now, RED)
+      if now == ns.Macros.CHANGED then draw() else drawPreview() end
+      return false
+    end
+    S.orig, S.name = ns.Macros.ref(now), spec.name
     P.say("Saved. It stays where it is on your bars.", GOLD)
     draw()
     return true
   end
-  local ok, why = ns.Macros.create(spec)
-  if not ok then P.say(why, RED); drawPreview(); return false end
-  S.mode, S.orig = "edit", { scope = spec.scope, name = spec.name }
+  local ok, made = ns.Macros.create(spec)
+  if not ok then P.say(made, RED); drawPreview(); return false end
+  S.mode, S.orig = "edit", ns.Macros.ref(made)
   S.name, S.nameTouched = spec.name, true
   if S.custom then S.spec = L.copy(spec) end
   P.say("Made " .. spec.name .. ". Drag its icon (left) to a bar.", GOLD)
@@ -646,34 +711,45 @@ function MacroWindow.noThanks()
   drawPreview()
 end
 
-function MacroWindow.pickup(scope, name)
-  local ok, why = ns.Macros.pickup(scope, name)
-  if not ok then P.say(why, RED) else P.say("Now drop it on a bar.", GOLD) end
+function MacroWindow.pickup(ref)
+  local ok, why = ns.Macros.pickup(ref)
+  if not ok then
+    P.say(why, RED)
+    if why == ns.Macros.CHANGED then draw() else drawPreview() end
+    return false
+  end
+  P.say("Now drop it on a bar.", GOLD)
   drawPreview()
-  return ok
+  return true
 end
 
 local pendingDelete
-function MacroWindow.askDelete(scope, name)
+function MacroWindow.askDelete(ref)
   if ns.Macros.inFight() then P.say(ns.Macros.FIGHT, RED); drawPreview(); return false end
+  local e = checked(ref)
+  if not e then return false end
   if not confirmBox then buildConfirm() end
-  pendingDelete = { scope = scope, name = name }
-  confirmBox.text:SetText("Delete the macro " .. safe(name) .. " (" .. sideLabel(scope) .. ")? It also goes from "
-    .. "your bars.")
+  pendingDelete = ns.Macros.ref(e)
+  local shown = e.name:find("%S") and e.name or "with no name"
+  confirmBox.text:SetText("Delete the macro " .. safe(shown) .. " (" .. sideLabel(e.scope) .. ")? It also goes "
+    .. "from your bars.")
   confirmBox:Show()
+  P.popoversChanged()
   if confirmBox.Raise then confirmBox:Raise() end
   return true
 end
 
 function MacroWindow.confirmDelete()
-  if confirmBox then confirmBox:Hide() end
+  if confirmBox then confirmBox:Hide(); P.popoversChanged() end
   local d = pendingDelete
   pendingDelete = nil
   if not d then return false end
-  local ok, why = ns.Macros.delete(d.scope, d.name)
+  local ok, why = ns.Macros.delete(d)
   if not ok then P.say(why, RED); draw(); return false end
-  if S.mode == "edit" and S.orig and S.orig.scope == d.scope and S.orig.name == d.name then
+  if S.mode == "edit" and S.orig and S.orig.index == d.index and S.orig.name == d.name then
     MacroWindow.new()
+  else
+    P.followOrig()
   end
   P.say("Deleted " .. d.name .. ".", GOLD)
   draw()
@@ -681,7 +757,7 @@ function MacroWindow.confirmDelete()
 end
 
 -- Send: a menu of guild mates online with TwizCrew.
-function MacroWindow.chooseFriend(anchor, scope, name)
+function MacroWindow.chooseFriend(anchor, ref)
   local friends = ns.MacroShare.friends()
   if #friends == 0 then
     P.say("Nobody in your guild with TwizCrew is online right now.", YELLOW)
@@ -691,14 +767,14 @@ function MacroWindow.chooseFriend(anchor, scope, name)
   local items = {}
   for i = 1, math.min(#friends, 15) do
     local friend = friends[i]
-    items[#items + 1] = { label = "Send to " .. friend, onClick = function() MacroWindow.send(scope, name, friend) end }
+    items[#items + 1] = { label = "Send to " .. friend, onClick = function() MacroWindow.send(ref, friend) end }
   end
   Widgets.menu(anchor, items)
 end
 
-function MacroWindow.send(scope, name, friend)
-  local e = ns.Macros.find(scope, name)
-  if not e then P.say("That macro is gone.", RED); drawPreview(); return false end
+function MacroWindow.send(ref, friend)
+  local e = checked(ref)
+  if not e then return false end
   local ok, why = ns.MacroShare.send(friend, e.name, e.body)
   if ok then P.say("Sent " .. e.name .. " to " .. friend .. ". They see it first and choose.", GOLD)
   else P.say(why, RED) end
@@ -726,6 +802,7 @@ end
 
 function MacroWindow.open()
   if not frame then build() end
+  ns.Macros.prune() -- (specs of macros renamed or deleted outside TwizCrew)
   if not S.values and not S.custom then
     S.values = R.defaults(R.get(S.recipe))
   end
@@ -749,7 +826,10 @@ function MacroWindow.isShown() return isOpen end
 
 -- Something changed (the game's macro list, a fight began or ended, a friend's macro came): redraw when open.
 function MacroWindow.refresh()
-  if isOpen and frame then draw() end
+  if isOpen and frame then
+    P.followOrig()
+    draw()
+  end
 end
 
 -- What the window is working on: mode "new" | "edit" | "incoming"; orig = { scope, name } (edit); incoming (an

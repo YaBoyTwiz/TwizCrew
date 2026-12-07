@@ -53,7 +53,8 @@ function Macros.list()
   return out
 end
 
--- The macro called `name` in this scope ("char" | "account"), or nil.
+-- The macro called `name` in this scope ("char" | "account"), or nil (the first of that name: only for "is the name
+-- taken?"; the actions go by a row's ref, below).
 function Macros.find(scope, name)
   if type(name) ~= "string" then return nil end
   for _, e in ipairs(Macros.list()[scope == "account" and "account" or "char"]) do
@@ -61,10 +62,41 @@ function Macros.find(scope, name)
   end
 end
 
+-- The macro in slot `index` now (an entry like the list's), or nil.
+function Macros.at(index)
+  index = tonumber(index)
+  if not index or type(GetMacroInfo) ~= "function" then return nil end
+  local name, icon, body = plain(GetMacroInfo, index)
+  if type(name) ~= "string" then return nil end
+  return { index = index, name = name, icon = icon, body = type(body) == "string" and body or "",
+    scope = index > Macros.maxAccount() and "char" or "account" }
+end
+
+-- What a row showed: { scope, name, index, body }. Several macros may share a name (" " is a favourite), so every
+-- action carries this and checks it again at the click.
+function Macros.ref(e) return e and { scope = e.scope, name = e.name, index = e.index, body = e.body } or nil end
+
+Macros.CHANGED = "Your macro list changed. Look again."
+
+-- The macro a ref points at, when its slot still holds that name and that text; else nil, the line to show.
+function Macros.confirm(ref)
+  local e = type(ref) == "table" and Macros.at(ref.index)
+  if e and e.name == ref.name and e.body == ref.body and e.scope == ref.scope then return e end
+  return nil, Macros.CHANGED
+end
+
+-- The first macro in this scope with this name and this text (after the game moved it), or nil.
+local function findExact(scope, name, body)
+  for _, e in ipairs(Macros.list()[scope == "account" and "account" or "char"]) do
+    if e.name == name and e.body == body then return e end
+  end
+end
+
 ------------------------------------------------------------------------------------------------------- saved specs
 -- TwizCrewDB.macros = { chars = { [character id] = { [name] = saved } }, account = { [name] = saved } } with
 -- saved = { spec = <the spec>, text = <the text the builder last wrote> }. Account macros are shared by every
--- character, so their specs are kept account-wide.
+-- character, so their specs are kept account-wide. A spec opens only while its macro's text is still exactly that
+-- text, so two macros with one name never mix up (the other one is read from its text).
 local function store(scope, make)
   local db = ns.db
   if type(db) ~= "table" then return nil end
@@ -83,18 +115,43 @@ end
 
 function Macros.remember(spec, text)
   local t = store(spec.scope, true)
-  if t and type(spec.name) == "string" then t[spec.name] = { spec = L.copy(spec), text = text } end
+  if t and type(spec.name) == "string" then
+    local copy = L.copy(spec)
+    copy.needs = nil
+    t[spec.name] = { spec = copy, text = text }
+  end
 end
 
-function Macros.forget(scope, name)
+-- Drops the spec of this macro (only when it is the spec of that text: another macro of the same name keeps its own).
+function Macros.forget(scope, name, body)
   local t = store(scope, false)
-  if t and type(name) == "string" then t[name] = nil end
+  local s = t and type(name) == "string" and t[name]
+  if s and (body == nil or type(s) ~= "table" or s.text == body) then t[name] = nil end
 end
 
 function Macros.saved(scope, name)
   local t = store(scope, false)
   local s = t and type(name) == "string" and t[name]
   return type(s) == "table" and type(s.spec) == "table" and s or nil
+end
+
+-- Specs whose macro name is gone from its list (renamed or deleted outside TwizCrew) are dropped: this character's
+-- and the account's (the window does this when it opens).
+function Macros.prune()
+  local list = Macros.list()
+  if not list.ok then return 0 end
+  local n = 0
+  for _, scope in ipairs({ "char", "account" }) do
+    local t = store(scope, false)
+    if t then
+      local here = {}
+      for _, e in ipairs(list[scope]) do here[e.name] = true end
+      local gone = {}
+      for name in pairs(t) do if not here[name] then gone[#gone + 1] = name end end
+      for _, name in ipairs(gone) do t[name] = nil; n = n + 1 end
+    end
+  end
+  return n
 end
 
 -- The spec to open a macro with: the one the builder made when the macro's text still matches it, else the text read
@@ -120,10 +177,20 @@ local function slotsFull(scope)
   return #list.char >= Macros.maxChar(), #list.char, Macros.maxChar()
 end
 
--- Makes the macro (the player's click on Create). Returns true, its index | false, the line to show.
+-- A name of only spaces may be used more than once (it hides the name on the bar); any other name once per list.
+local function nameTaken(scope, name)
+  return name:find("%S") ~= nil and Macros.find(scope, name) ~= nil
+end
+
+local function takenLine(name)
+  return "You already have a macro called " .. ns.Util.safeText(name) .. " here. Pick another name."
+end
+
+-- Makes the macro (the player's click on Create). Returns true, the new macro's entry | false, the line to show.
 function Macros.create(spec)
   if inFight() then return false, Macros.FIGHT end
   if type(CreateMacro) ~= "function" then return false, select(2, Macros.available()) end
+  spec.name = L.cleanName(spec.name)
   for _, p in ipairs(L.check(spec)) do if p.block then return false, p.text end end
   local scope = spec.scope == "account" and "account" or "char"
   local full, used, max = slotsFull(scope)
@@ -131,62 +198,64 @@ function Macros.create(spec)
     return false, (scope == "char" and "This character's" or "Your account's") .. " macros are full (" .. used
       .. " of " .. max .. "). Delete one first."
   end
-  if Macros.find(scope, spec.name) then
-    return false, "You already have a macro called " .. ns.Util.safeText(spec.name) .. " here. Pick another name."
-  end
+  if nameTaken(scope, spec.name) then return false, takenLine(spec.name) end
   local body = L.text(spec)
   local ok, index = pcall(CreateMacro, spec.name, L.ICON, body, scope == "char" or nil)
   if not ok then return false, "The game did not make the macro: " .. why(index) end
-  if not Macros.find(scope, spec.name) then
-    return false, "The game did not make the macro (it is not in your list)."
-  end
+  -- the slot the game gave it; when it says none (or another macro is there), the list is searched
+  local e = Macros.at(index)
+  if not (e and e.name == spec.name and e.body == body) then e = findExact(scope, spec.name, body) end
+  if not e then return false, "The game did not make the macro (it is not in your list)." end
   Macros.remember(spec, body)
   ns.Log.add("info", "macro made: %s (%s)", spec.name, scope)
-  return true, index
+  return true, e
 end
 
--- Saves changes to the macro now called orig.name in orig.scope (the player's click on Save). EditMacro keeps its
--- slot, so it stays on the bars. Returns true | false, the line to show.
+-- Saves changes to the macro a ref points at (the player's click on Save). EditMacro keeps its slot, so it stays on
+-- the bars. The icon is left alone (nil, like the game's own macro window: the macro's icon keeps following
+-- #showtooltip), and so is the name when it did not change. Returns true, the macro's entry now | false, the line.
 function Macros.save(orig, spec)
   if inFight() then return false, Macros.FIGHT end
   if type(EditMacro) ~= "function" then return false, select(2, Macros.available()) end
+  spec.name = L.cleanName(spec.name)
   for _, p in ipairs(L.check(spec)) do if p.block then return false, p.text end end
-  local e = Macros.find(orig.scope, orig.name)
-  if not e then return false, "That macro is gone (deleted outside TwizCrew?). Create it again instead." end
+  local e, changed = Macros.confirm(orig)
+  if not e then return false, changed end
   if (spec.scope == "account" and "account" or "char") ~= e.scope then
     return false, "A macro can't move between this character and all characters. Make a new one instead."
   end
-  if spec.name ~= e.name and Macros.find(e.scope, spec.name) then
-    return false, "You already have a macro called " .. ns.Util.safeText(spec.name) .. " here. Pick another name."
-  end
+  if spec.name ~= e.name and nameTaken(e.scope, spec.name) then return false, takenLine(spec.name) end
   local body = L.text(spec)
-  local ok, err = pcall(EditMacro, e.index, spec.name, e.icon or L.ICON, body)
-  if not ok then return false, "The game did not save the macro: " .. why(err) end
-  Macros.forget(e.scope, e.name)
+  local ok, index = pcall(EditMacro, e.index, spec.name ~= e.name and spec.name or nil, nil, body)
+  if not ok then return false, "The game did not save the macro: " .. why(index) end
+  local now = Macros.at(index)
+  if not (now and now.name == spec.name and now.body == body) then now = findExact(e.scope, spec.name, body) end
+  Macros.forget(e.scope, e.name, e.body)
   Macros.remember(spec, body)
   ns.Log.add("info", "macro saved: %s (%s)", spec.name, e.scope)
-  return true
+  return true, now or { index = e.index, name = spec.name, body = body, scope = e.scope }
 end
 
--- Deletes one macro (the player's click on Delete, after "Delete it?"). Its spec goes too.
-function Macros.delete(scope, name)
+-- Deletes the macro a ref points at (the player's click on Delete, after "Delete it?"). Its spec goes too.
+function Macros.delete(ref)
   if inFight() then return false, Macros.FIGHT end
   if type(DeleteMacro) ~= "function" then return false, select(2, Macros.available()) end
-  local e = Macros.find(scope, name)
-  if not e then return false, "That macro is already gone." end
+  local e, changed = Macros.confirm(ref)
+  if not e then return false, changed end
   local ok, err = pcall(DeleteMacro, e.index)
   if not ok then return false, "The game did not delete the macro: " .. why(err) end
-  Macros.forget(scope, name)
-  ns.Log.add("info", "macro deleted: %s (%s)", name, scope)
+  Macros.forget(e.scope, e.name, e.body)
+  ns.Log.add("info", "macro deleted: %s (%s)", e.name, e.scope)
   return true
 end
 
--- Puts the macro on the cursor, for the player to drop on a bar (the only way a macro gets on a bar here).
-function Macros.pickup(scope, name)
+-- Puts the macro a ref points at on the cursor, for the player to drop on a bar (the only way a macro gets on a bar
+-- here).
+function Macros.pickup(ref)
   if inFight() then return false, "You can't put things on your bars in a fight. Try again after it." end
   if type(PickupMacro) ~= "function" then return false, "This game version can't put a macro on the cursor." end
-  local e = Macros.find(scope, name)
-  if not e then return false, "That macro is gone." end
+  local e, changed = Macros.confirm(ref)
+  if not e then return false, changed end
   local ok, err = pcall(PickupMacro, e.index)
   if not ok then return false, "The game did not pick it up: " .. why(err) end
   return true

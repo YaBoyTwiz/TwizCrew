@@ -181,9 +181,19 @@ local function allowStart(sender, now)
   return true
 end
 
+-- The game's text codes ("|cff..", "|r", "|T..|t" pictures, "|H..|h" links, "|n", "|A..|a", "|K..|k") taken out of a
+-- friend's text (a link keeps its words), then any "|" left: a received macro never carries one (a real "|" in a
+-- macro is rare; it is the price of never showing or running someone's codes).
+local function noCodes(s)
+  s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "")
+    :gsub("|H.-|h(.-)|h", "%1"):gsub("|n", " ")
+  return (s:gsub("|", ""))
+end
+MacroShare.noCodes = noCodes
+
 local function deliver(a)
-  local body = cutBytes(clean(unpackText(table.concat(a.parts)), true), L.MAX_BODY)
-  local name = ns.Util.trim(clean(unpackText(a.name or "")))
+  local body = cutBytes(noCodes(clean(unpackText(table.concat(a.parts)), true)), L.MAX_BODY)
+  local name = ns.Util.trim(noCodes(clean(unpackText(a.name or ""))))
   name = ns.Util.truncateUTF8(name, L.MAX_NAME)
   if name == "" then name = "From " .. ns.Util.truncateUTF8(a.from, L.MAX_NAME - 5) end
   nextId = nextId + 1

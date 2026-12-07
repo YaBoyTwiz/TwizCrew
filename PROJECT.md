@@ -13,6 +13,9 @@ the owner's **guild**: copies talk through the guild and only guild members are 
 
 ## Where we are (started 2026-11-05, newest entry first; each entry carries its own date)
 
+- **v0.4.6 released (2026-12-07, owner: "release it when its done"):** the panel fade off by default. Released
+  without an in-game try (the cause, the fade, is the owner's and my best guess, not seen in the game). No addon
+  files added, so `RESTART_SINCE` stays 0.4.5.
 - **The fade is off by default (2026-12-07, owner: the crew panel looked "fully transparent", only text; the owner
   agreed the cause is the fade, **not confirmed in the game**):** "Fade when I'm not using it" (`idleAlpha`) faded the
   kept-open panel to 40% on top of the 80% background. The default is now 100% (never fades); the slider stays. Once per

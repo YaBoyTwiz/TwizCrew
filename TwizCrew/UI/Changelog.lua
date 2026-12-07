@@ -14,6 +14,10 @@ local LINE_H = 18
 local LINES = 20 -- lines shown at once; the mouse wheel scrolls
 
 Changelog.HISTORY = {
+  { ver = "0.4.6", date = "2026-12-07", lines = {
+    "The crew panel keeps its dark background now. It used to fade until it looked see-through.",
+    "  Liked the fade? Open Settings and turn \"Fade when I'm not using it\" down again.",
+  } },
   { ver = "0.4.5", date = "2026-12-06", lines = {
     "New: the Macro maker. Open it from the wrench menu or type /tc macro.",
     "  Pick a recipe in plain words, pick your spell, press Create. Then drag the icon to your bar.",

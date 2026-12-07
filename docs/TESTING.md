@@ -1289,9 +1289,10 @@ you don't mind deleting; it never touches your bars, but check that too. Riskies
    Press it: it casts.
 3. **The question mark follows the tooltip.** The new macro on your bar shows the spell's icon, not a question mark
    (the macro was made with the "follow #showtooltip" icon). If it shows a question mark, tell Claude.
-4. **Save keeps its place.** Click **Edit** on it, tick or change something, **Save changes**: the button stays where
-   it was on your bar and does the new thing. Rename it and save: it still stays. Change a macro by hand in `/macro`,
-   then Edit it here: it opens line by line ("Build my own") with nothing lost.
+4. **Save keeps its place and its icon.** Click **Edit** on it, tick or change something, **Save changes**: the button
+   stays where it was on your bar and does the new thing, and its icon still follows the spell (change the spell: the
+   icon changes too; a question mark or a frozen icon after a Save: tell Claude). Rename it and save: it still stays.
+   Change a macro by hand in `/macro`, then Edit it here: it opens line by line ("Build my own") with nothing lost.
 5. **Slots.** The headings say "This character (N of 18)" and "All my characters (N of 120)": are those the game's real
    numbers on Forever? Make one **For all my characters** and log on an alt: it is there.
 6. **Fights.** Start a fight (a training dummy or a mob), then click **Create macro**, **Save changes** or the X: the
@@ -1313,8 +1314,15 @@ you don't mind deleting; it never touches your bars, but check that too. Riskies
     ("/cast A /cast B"): a yellow line warns. Name it and create it: no line of it is said in chat when you press it.
     Paste a long text (more than ten lines): does the box stay inside its area? (A tall box that runs over the text
     below: tell Claude.)
-12. **The window.** Everything fits on the screen at your UI scale; Escape closes it (and the spell picker or recipe
-    list first if open); the explanation and the problems are readable; hover a cut-off explanation for all of it.
+12. **The window.** Everything fits on the screen at your UI scale; with the spell picker, the recipe list or the
+    "Delete the macro?" box open, Escape closes only that, and the next Escape the window; the explanation and the
+    problems are readable; hover a cut-off explanation for all of it.
+12b. **Same names.** Make two macros both named with a single space (type one space as the name). Edit the second,
+    change it, Save: only that one changes (check in `/macro`). Delete the first: only that one goes. Drag each: the
+    right one lands on the bar.
+12c. **A name with brackets.** On a druid, make **Interrupt** or **Attack and cast** with Faerie Fire (Feral): the text
+    says `Faerie Fire (Feral)()` and pressing it casts Faerie Fire (Feral) at your best rank. If the game says it
+    doesn't know the spell, tell Claude.
 
 **With a friend (both on this version, in the same guild):**
 

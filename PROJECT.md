@@ -13,6 +13,11 @@ the owner's **guild**: copies talk through the guild and only guild members are 
 
 ## Where we are (started 2026-11-05, newest entry first; each entry carries its own date)
 
+- **The fade is off by default (2026-12-07, owner: the crew panel looked "fully transparent", only text; the owner
+  agreed the cause is the fade, **not confirmed in the game**):** "Fade when I'm not using it" (`idleAlpha`) faded the
+  kept-open panel to 40% on top of the 80% background. The default is now 100% (never fades); the slider stays. Once per
+  account (`db.fadeOffSince`, `Core/DB.lua`) the saved value is set to 100%; a value picked afterwards is kept. Not
+  released yet.
 - **v0.4.5 released (2026-12-06, owner: "release"):** the Macro maker with its review fixes. Released without an
   in-game try. It adds files, so `RESTART_SINCE` is 0.4.5 (a full game restart is needed).
 - **The Macro maker (2026-12-06, owner approved the written description: "go ahead and make this full feature complete,
@@ -976,7 +981,7 @@ visible": a clearly labelled switch, not a small icon.
 - **See-through when idle** (owner, 2026-11-23: "i want the panel by default to be transparent unless its being
   interacted with, but if news happens or slides etc that doesnt need to be transparent"; **not tested in the game
   yet**). The tab, and the panel when Keep open is on, fade as whole frames (text and bars too: `SetAlpha`, fine in
-  fights) to the setting `idleAlpha` ("See-through when idle", 10% to 100%, default 40% for everyone; 100% = off; a
+  fights) to the setting `idleAlpha` ("See-through when idle", 10% to 100%, default 100% = off since 2026-12-07 (was 40%; `db.fadeOffSince` switched everyone once); a
   change applies at once; tip `Help.TIPS.idleAlpha`). It replaced the old "Fade when the mouse is not over it" and
   "How much to fade" (`fadeOut`, `fadeAlpha`, Keep open only). Solid (1) while: the mouse is on the tab, the panel or
   the holder (the same focus check as hover); the panel is out (hover, click, the note) or sliding; news is showing

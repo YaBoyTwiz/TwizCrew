@@ -15,6 +15,7 @@ local function tc(W, msg) W.env.SlashCmdList.TWIZCREW(msg) end
 -- Boots a new install past the login quiet time: tucked into the tab, alerts from the crew tab (the default).
 local function ready(W)
   W:fire("ADDON_LOADED", "TwizCrew")
+  W.env.TwizCrewDB.modules.panel.settings.idleAlpha = 0.4 -- (the fade is off by default now; these tests are about it)
   W:fire("PLAYER_LOGIN")
   W.env.TwizCrewDB.modules.panel.settings.noticeScope = "guild"
   W.env.TwizCrewDB.modules.panel.settings.showNoAddon = false
@@ -735,6 +736,16 @@ return {
       db = ns.DB.init(db, ns.Modules.list())
       A.eq(db.modules.panel.settings.alerts, "top", "never switched twice")
       A.eq(db.modules.panel.settings.peek, nil); A.eq(db.modules.panel.settings.barInstead, nil)
+    end,
+
+    the_fade_is_switched_off_once_and_a_later_pick_is_kept = function(ns, A)
+      local saved = { modules = { panel = { enabled = true, settings = { idleAlpha = 0.4 } } } }
+      local db = ns.DB.init(saved, ns.Modules.list())
+      A.eq(db.modules.panel.settings.idleAlpha, 1, "first start: off")
+      A.eq(db.fadeOffSince, true)
+      db.modules.panel.settings.idleAlpha = 0.5 -- the player's own choice afterwards
+      db = ns.DB.init(db, ns.Modules.list())
+      A.eq(db.modules.panel.settings.idleAlpha, 0.5, "kept at the next start")
     end,
   },
 }

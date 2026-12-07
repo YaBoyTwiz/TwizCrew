@@ -1118,7 +1118,7 @@ Most checks work alone with **Try it out** (`/tc test fake`, then `/tc test ding
    opening it clears that. Click the red number on the tab: the panel opens straight on Activity. Switch to Tiny rows:
    the words shorten ("Act", "Cal") and nothing overlaps or pokes out of the panel. Turn Stats and Calendar off in
    the settings: the bar still shows Crew and Activity. `/tc recent` still opens the Recent window.
-17. **Fade when I'm not using it** (was "See-through when idle"; not tested in the game yet). Leave the mouse away from the tab: it is faint, about
+17. **Fade when I'm not using it** (was "See-through when idle"; not tested in the game yet). It is off by default (100%); drag the slider to 40% first. Leave the mouse away from the tab: it is faint, about
    40%, text and all. Move the mouse onto it: it turns solid in a fraction of a second. Move away: about a second
    later it fades back over under half a second. Rest on it so the panel slides out: solid the whole time, and the
    panel is never faded. Let a friend come online: the tab and the news are solid while it shows, then fade about
@@ -1265,7 +1265,7 @@ the first time (the icon file is only found at start-up). Riskiest first; screen
    button; the awards show's big badge; pop-ups (`/tc test`); Recent activity (`/tc recent`) and the Activity tab;
    the news line when news slides out of the tab; a crown before an award title; the card logos; the calendar's Fun
    and Crew notes. Nowhere an empty square.
-7. **See-through.** Keep open on, Fade when I'm not using it 40%, mouse away: still readable over a bright zone (the
+7. **See-through.** Keep open on, Fade when I'm not using it set to 40%, mouse away: still readable over a bright zone (the
    Barrens) and a dark one (a dungeon).
 8. **The panel's tabs.** In each row style the words are the same as before the icons (Full rows: "Hall of Shame",
    the "?" where it used to be); icons only where they fit. **The settings tabs.** One row of six tabs with icons:

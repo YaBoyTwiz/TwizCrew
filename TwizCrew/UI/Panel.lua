@@ -1166,7 +1166,7 @@ ns.Modules.register({
   -- title menu) switch them. tabSide, tabY and position are where the tab and the kept-open panel sit.
   defaults = {
     scale = 1.0, bgAlpha = 0.8, rowStyle = "full", shareQuest = true, questHeadsUp = true,
-    idleAlpha = 0.4, locked = false, hideInCombat = false, hideInInstance = false,
+    idleAlpha = 1, locked = false, hideInCombat = false, hideInInstance = false,
     hideWhenAlone = false, showOffline = false, showGuildOnline = false, showNoAddon = true, sort = "online",
     showSelf = false, noticeScope = "close",
     keepOpen = false, alerts = "tab", barHover = true, tabSide = "left", tabY = 100,

@@ -518,6 +518,13 @@ local function simplifySettings(db)
     local panel = savedSettings(db, "panel")
     if panel then panel.alerts = "tab" end
   end
+  -- Once per account (db.fadeOffSince, 2026-12-07): "Fade when I'm not using it" starts at 100% (off) for everyone,
+  -- existing users included (a faded panel on top of the background looked fully transparent). A later pick is kept.
+  if not db.fadeOffSince then
+    db.fadeOffSince = true
+    local panel = savedSettings(db, "panel")
+    if panel then panel.idleAlpha = 1 end
+  end
   for id, keys in pairs(DB.REMOVED_KEYS) do
     local saved = savedSettings(db, id)
     if saved then for _, key in ipairs(keys) do saved[key] = nil end end

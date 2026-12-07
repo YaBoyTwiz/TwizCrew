@@ -584,7 +584,7 @@ end
 -- Solid (1) while: the mouse is on the tab, the panel or the holder, or on a menu opened from them; the panel is out
 -- (hover, click, the note) or sliding; news is out or the tab flashes for new news; the tab or the kept-open panel is
 -- being dragged. It goes back to idle SEE_DELAY seconds after the last of those. 100% = nothing but alpha 1.
-local function idleAlpha() return clamp(setting("idleAlpha"), 0.1, 1, 0.4) end
+local function idleAlpha() return clamp(setting("idleAlpha"), 0.1, 1, 1) end
 
 -- Returns solid, and a second value true when the only reason is the mouse (that one rises over SEE_RISE; every other
 -- reason, news, an open panel, a slide, a drag, is solid at once so news never slides out faint).

@@ -288,7 +288,7 @@ return {
       A.eq(d.defaults.position, { point = "LEFT", x = 40, y = 100 })
       A.eq(d.defaults.alerts, "tab", "alerts come out of the crew tab")
       A.eq(d.defaults.scale, 1.0); A.eq(d.defaults.bgAlpha, 0.8); A.eq(d.defaults.rowStyle, "full")
-      A.eq(d.defaults.idleAlpha, 0.4); A.eq(d.defaults.showOffline, false); A.eq(d.defaults.showSelf, false); A.eq(d.defaults.sort, "online")
+      A.eq(d.defaults.idleAlpha, 1); A.eq(d.defaults.showOffline, false); A.eq(d.defaults.showSelf, false); A.eq(d.defaults.sort, "online")
       local sort
       for _, s in ipairs(d.settings) do if s.key == "sort" then sort = s end end
       A.eq(sort.choices, { { "name", "Name" }, { "level", "Level" }, { "online", "Online first" },

@@ -20,6 +20,7 @@ end
 -- tests/test_alerts.lua.
 local function ready(W, before)
   W:fire("ADDON_LOADED", "TwizCrew")
+  W.env.TwizCrewDB.modules.panel.settings.idleAlpha = 0.4 -- (the fade is off by default now; these tests are about it)
   if before then before() end
   W:fire("PLAYER_LOGIN")
   W.env.TwizCrewDB.modules.panel.settings.noticeScope = "guild" -- these tests are about the tab, not who it is for
@@ -1502,8 +1503,8 @@ return {
 
     the_tab_is_see_through_when_idle_and_solid_with_the_mouse = function(ns, A, W)
       ready(W)
-      A.eq(ns.Panel.seeForTest().tab, 0.4, "default: 40% when idle")
-      A.eq(ns.Modules.get("panel").defaults.idleAlpha, 0.4)
+      A.eq(ns.Panel.seeForTest().tab, 0.4, "40% when idle (set by ready)")
+      A.eq(ns.Modules.get("panel").defaults.idleAlpha, 1)
       mouseTab(ns, true); W:advance(0.1)
       W:advance(0.3)
       A.eq(ns.Panel.seeForTest().tab, 1, "the mouse on it: solid")
@@ -1657,7 +1658,7 @@ return {
       local s = W.env.TwizCrewDB.modules.panel.settings
       A.eq(s.fadeOut, nil)
       A.eq(s.fadeAlpha, nil)
-      A.eq(ns.Panel.seeForTest().tab, 0.4, "the default for everyone")
+      A.eq(ns.Panel.seeForTest().tab, 1, "the default for everyone: no fade")
     end,
 
     the_slider_applies_at_once_and_100_percent_is_off = function(ns, A, W)

@@ -80,6 +80,12 @@ Find\Find.lua
 Find\BigArrow.lua
 Find\MeetMap.lua
 Tools\RankUp.lua
+Tools\MacroLogic.lua
+Tools\MacroRecipes.lua
+Tools\Macros.lua
+Crew\MacroShare.lua
+UI\MacroWindow.lua
+UI\MacroForms.lua
 Calendar\CalendarLogic.lua
 Calendar\Notes.lua
 Calendar\Diary.lua

@@ -542,6 +542,8 @@ function DB.init(saved, defs)
     stats = { chars = {} },
     update = {}, -- the newest version a friend told us about (Remind me to update); not a setting
     updateNotice = {}, -- { shown = newest version an update pop-up was shown for }: once per version; not a setting
+    -- the Macro maker's specs (Tools/Macros.lua): chars[character id][name] and account[name] = { spec, text }
+    macros = { chars = {}, account = {} },
   })
   for _, def in ipairs(defs or {}) do
     local e = db.modules[def.id]

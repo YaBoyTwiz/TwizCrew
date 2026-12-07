@@ -87,6 +87,8 @@ function Panel.toolItems()
   return compact {
     ns.RankUp and { label = "Update my spell ranks", icon = "Interface\\Icons\\Spell_Holy_SealOfWisdom",
       onClick = function() ns.RankUp.run() end } or nil,
+    ns.Macros and ns.Modules.isEnabled("macros") and { label = "Macro maker",
+      icon = "Interface\\Icons\\INV_Misc_Note_06", onClick = function() ns.Macros.open() end } or nil,
     ns.Calendar and { label = "Crew calendar", icon = "Interface\\Icons\\INV_Scroll_03",
       onClick = function() ns.Calendar.toggle() end } or nil,
     ns.MockEditor and { label = "My mocks", icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",

@@ -58,7 +58,7 @@ local MODULE_ICONS = {
   rankup = "Interface\\Icons\\Spell_Holy_SealOfWisdom", tags = "Interface\\Icons\\INV_Misc_Note_01",
   layer = "Interface\\Icons\\Spell_Arcane_Blink", comm = "Interface\\Icons\\Spell_Holy_PrayerOfFortitude",
   version = "Interface\\Icons\\INV_Misc_Book_09", updates = "Interface\\Icons\\INV_Misc_Book_09",
-  minimap = "Interface\\Icons\\INV_Misc_Map_01",
+  minimap = "Interface\\Icons\\INV_Misc_Map_01", macros = "Interface\\Icons\\INV_Misc_Note_06",
 }
 local SETTING_ICONS = {
   ["panel:bgAlpha"] = "Interface\\Icons\\Spell_Shadow_Twilight", ["panel:scale"] = "Interface\\Icons\\INV_Misc_Spyglass_03",
@@ -79,6 +79,7 @@ local SETTING_ICONS = {
   ["calendar:share"] = "Interface\\Icons\\INV_Misc_PocketWatch_01",
   ["rankup:auto"] = "Interface\\Icons\\INV_Misc_PocketWatch_01",
   ["rankup:showButton"] = "Interface\\Icons\\INV_Misc_Rune_01",
+  ["macros:receive"] = "Interface\\Icons\\INV_Misc_Note_01",
 }
 
 -- Puts a small picture before a row's words (or its button). Done once per row.
@@ -145,6 +146,8 @@ local SUBTABS = {
     { module = "recap" }, { id = "recap", key = "onLogout" }, { id = "recap", key = "awayCard" },
     { title = "Spell ranks" },
     { module = "rankup" }, { id = "rankup", key = "auto" }, { id = "rankup", key = "showButton" },
+    { title = "Macro maker" },
+    { module = "macros" }, { id = "macros", key = "receive" },
     { title = "Updates" },
     { module = "updates" }, { id = "version", key = "versions" }, { id = "version", key = "tellCrew" },
     { title = "Other" },

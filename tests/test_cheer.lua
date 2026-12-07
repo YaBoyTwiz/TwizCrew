@@ -103,7 +103,7 @@ return {
       A.eq(labels[1], "Update my spell ranks")
       for _, it in ipairs(items) do A.eq(type(it.icon), "string", "an icon for " .. it.label) end
       for _, it in ipairs(items) do A.eq(it.checked, nil, "no switches in the wrench menu: " .. it.label) end
-      A.eq(labels, { "Update my spell ranks", "Crew calendar", "My mocks", "Today's recap", "What's new",
+      A.eq(labels, { "Update my spell ranks", "Macro maker", "Crew calendar", "My mocks", "Today's recap", "What's new",
         "How to use TwizCrew", "Health check (to copy to Discord)" })
       local b = ns.Panel.toolsButtonForTest()
       b._scripts.OnClick(b, "LeftButton") -- opens the menu

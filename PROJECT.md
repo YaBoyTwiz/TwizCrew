@@ -13,6 +13,14 @@ the owner's **guild**: copies talk through the guild and only guild members are 
 
 ## Where we are (started 2026-11-05, newest entry first; each entry carries its own date)
 
+- **The Macro maker (2026-12-06, owner approved the written description: "go ahead and make this full feature complete,
+  do it"):** a window (wrench menu, `/tc macro`) that makes macros from 12 recipes (the owner's own macros), a paste box
+  that cleans pasted macros, and "Build my own", a line editor; every macro is explained in plain words with its
+  problems; Edit, Delete and Send for each of my macros; a guild mate's macro arrives as a pop-up and is made only on
+  "Add it". It never touches the bars and never acts in a fight. On the branch `pin-party`, **not released, not seen
+  in the game. It adds 6 files (`Tools/MacroLogic.lua`, `Tools/MacroRecipes.lua`, `Tools/Macros.lua`,
+  `Crew/MacroShare.lua`, `UI/MacroWindow.lua`, `UI/MacroForms.lua`), so the next release must set `RESTART_SINCE` to
+  its own version.** Details: section "Macro maker (2026-12-06)"; checks: `docs/TESTING.md`, same name.
 - **v0.4.4 released (2026-12-04, owner: "release it"):** alerts from the crew tab with its review fixes. Released
   without an in-game try. No addon files added, so `RESTART_SINCE` stays 0.4.2.
 - **Alerts come out of the crew tab (2026-12-03, owner: "one of the issues people dont like, the alerts currently pop
@@ -1125,7 +1133,8 @@ Advanced Panel page 53 rows. After: 59 choices (47 settings and 12 part switches
 new, My mocks, Tell crew to update, Try it out...) and the crew versions list; Basics has 8 controls and the two help
 buttons; the longest page (Panel) 21 rows. **Since 2026-12-03:** 58 choices (46 settings and 12 part switches);
 Basics 9 controls (Where alerts appear added); Panel 19 rows (Show news from the tab and No pop-ups for news the tab
-shows merged into it).
+shows merged into it). **Since 2026-12-06:** 60 choices (47 settings and 13 part switches): the Macro maker's
+switch and "Let guild mates send me macros" on More.
 
 **The window now** (`UI/Settings.lua`: `BASICS` and `SUBTABS` are lists of items; a module no page names lands at the
 end of More). Basics: Keep the panel open, Panel size, Fade when I'm not using it, Whose news I get, Pop-ups, Where
@@ -1267,6 +1276,94 @@ file; the icons sharp at 13 to 19 px; how the title plate (sticking 10 above the
 panel's holder cuts it while it slides out; the game button and tab textures' texcoords (from memory of Blizzard's
 templates); whether the six settings tabs fit with icons.
 
+## Macro maker (2026-12-06)
+
+**The owner's words.** "go ahead and make this full feature complete, do it" (after approving the written
+description). It brings back the useful part of the removed spell helpers (see "Decisions", 2026-11-08/09) without
+what went wrong then.
+
+**The rules (from the spell helpers' history; tested in `tests/test_macros.lua`).**
+- It **never places, moves or removes anything on the action bars** (no `PlaceAction`, `PickupAction`, `ClearCursor`
+  and the like in its files; a test reads the source). It gives the player an icon to drag (`PickupMacro`).
+- It makes, changes or deletes **one macro, only when the player clicks that macro's button** (Create macro, Save
+  changes, Delete after "Delete the macro ...?", Add it).
+- **Never in a fight** (`InCombatLockdown()`): the click is refused, the window says so ("You are in a fight. Click
+  again when it is over."), nothing is queued; the next click after the fight does it. Picking up the icon is refused
+  in a fight too.
+- **A friend's macro is never made by itself**: it waits for "Add it" (this character only).
+- Saving uses `EditMacro` on the same slot, so a macro on a bar stays there; renaming keeps it too.
+- Plain words in the main flow ("your target's target", "the one under your mouse"; no macro jargon in the
+  explanations, a test checks the recipes' ones).
+
+**What it does.** Module "macros" ("Macro maker", tier extra, on by default; its switch and "Let guild mates send me
+macros" are on the More page). Open: the wrench menu (only while the module is on), `/tc macro`, `/tc macros` (on the
+`/tc help more` list; the About page has a "Macro maker" paragraph). The window `TwizCrewMacros` (780 x 560, Escape
+closes it):
+- **Left, My macros:** "From friends" (macros sent to me, with Look), "This character (N of 18)", "All my characters
+  (N of 120)"; each macro with its icon (click or drag = the macro on the cursor), Edit, Send (a menu of guild mates
+  online with TwizCrew) and X (asks first). "New macro".
+- **Right:** "1. Pick a recipe" (a list with one line each); the recipe's form; then always: Name (16 letters), For
+  this character / For all my characters (fixed once made), the macro's text, the explanation, "143 of 255" (red when
+  over), the problems (red ones stop Create, yellow ones are warnings), the status line, Create macro / Save changes,
+  and Change the details (the same macro in the line editor).
+- **Recipes** (`Tools/MacroRecipes.lua`; the exact texts are test fixtures): Smart enemy spell, Smart friendly spell
+  (option: skip dead friends), Under my mouse first (friends or enemies), One spell or another (up to 3 "if" rows and
+  an "otherwise"), Right form first then cast (option: something else in a fight: the Charge / Intercept macro), Control
+  on a focus (option: keep my focus until it is gone or dead), Two things on one press, A sequence (start over on
+  target / leaving a fight / seconds / a key), Interrupt, Leave form then cast, Attack and cast, Hold a key for another
+  spell, Paste a macro, Build my own. Every recipe has the common ticks (stop my cast, get off my mount, leave my form,
+  start attacking; written first in that order) and "The button shows" (best fit, what it will cast, one spell,
+  nothing).
+- **Build my own:** a row per line (its kind, Up, Down, X); cast lines and the other commands get rule rows ("If [who]
+  [conditions] cast [spell]", X) and Add a rule; a sequence its spells and "Start over"; "My own text" is the only
+  typing. Conditions: is an enemy / friendly / dead / there (about the rule's who), and I'm in a fight, stealthed, in a
+  form (the character's forms by name), holding a key, right-clicking, swimming, mounted, indoors, outdoors, in a group,
+  in a raid, with a pet out, channeling, wearing an item type; each can be turned around ("is not"). The tables of
+  who, conditions and line kinds are data in `Tools/MacroLogic.lua` (one row each).
+- **Spell picker:** this character's spells (best rank of each, passive ones left out where the game says), the pet's
+  while it is out, Find, "Pick a rank" (writes `Spell(Rank N)`), a typed name ("It's a spell" / "It's an item"), the
+  top and bottom trinket (`/use 13`, `/use 14`).
+- **Paste a macro:** `MacroLogic.clean` makes line ends plain, takes spaces and tabs off the start of each line (the
+  game says such a line in chat; it bit the owner three times), drops empty lines at the ends and says what it fixed;
+  it warns about a line without / or # and about two lines run together ("/cast A /cast B").
+- **Opening a macro:** when `TwizCrewDB.macros` holds the spec the builder made and the macro's text is still exactly
+  what the builder wrote, the spec opens (its recipe form); otherwise the text is read back (`MacroLogic.parse`) into
+  the line editor. Anything parse cannot read fully becomes a "my own text" line, word for word:
+  `text(parse(t)) == t` for any text (tested on every fixture and odd cases).
+
+**Sending to a friend** (`Crew/MacroShare.lua`). Wire key **`MAC`** (new; older copies drop it as an unknown type,
+`Codec.decode`): `t` (who it is for), `k` (the send's stamp), `p` / `n` (part number / how many, at most 12), `m` (the
+name, part 1 only), `b` (a piece of the text, with "%" and line ends written as `%25` / `%0A`, never cut inside one
+of those or a letter). Each part fits one 255-byte message; whispered to that friend (the group message when the guild
+list can't whisper them). Limits: one macro per 5 seconds to the same friend; from one sender at most 3 macros a
+minute (more are ignored); parts missing after 30 seconds are dropped; the joined text is cut to 255 bytes and the
+name to 16 letters, control characters taken out; only from guild mates TwizCrew trusts (Comm's guild rule) who are on
+the crew roster, only while the module and "Let guild mates send me macros" are on. A finished macro waits in an inbox
+(this session only, the newest 5) with a pop-up card (`Popups.notice`, 20 s): "<Name> sent you a macro: <name>. Click
+to look." The click opens the window on "From <Name>": the text, the explanation, a yellow line for each spell this
+character doesn't know (or that is an item), Add it / No thanks. Add it picks "Name 2" when the name is taken.
+
+**Saved data.** `TwizCrewDB.macros = { chars = { [character id] = { [name] = { spec, text } } }, account = { [name] =
+{ spec, text } } }` (`DB.init` defaults; character id = `DB.charId`, the GUID). **Claude's call:** account macros keep
+their specs account-wide (every character shares those macros), this character's per character. Deleting a macro in
+the window drops its spec; saving under a new name moves it.
+
+**Claude's calls.** The recipe list opens as a small list over the window (14 recipes with descriptions do not fit
+beside the form). The trinket and typed items are written with `/use`. "Under my mouse first", "Interrupt", "Two
+things", "Leave form", "Right form first" and "Control on a focus" show their spell's tooltip by name; the others a bare
+`#showtooltip` (the fixtures). "Smart friendly spell" without "skip dead friends" matches the owner's macro; "Two
+things on one press" uses the skip-dead version (its fixture). The enemy flavour of "Under my mouse first" shows
+`#showtooltip Counterspell` (its fixture gave only the cast line). Up to 3 "if" rows plus "otherwise" = the 4 spells
+asked for. A received macro's name and text are cut, not refused, when too long.
+
+**Only the game can prove (checks: `docs/TESTING.md`, "Macro maker"):** that `CreateMacro(name,
+"INV_Misc_QuestionMark", body, perCharacter)`, `EditMacro(index, name, icon, body)` (we pass the icon `GetMacroInfo`
+gave back), `DeleteMacro`, `GetNumMacros`, `GetMacroInfo` and `PickupMacro` work like this on 16001 and that the icon
+then follows `#showtooltip`; that the slots are 120 and 18 (`MAX_ACCOUNT_MACROS`, `MAX_CHARACTER_MACROS`); that
+`GetShapeshiftFormInfo` gives a spell ID whose name is the form's; that focus macros work in Forever; the spellbook
+reading on Forever (RankUp's reader; passive spells); the multi-line paste box's size; sending and receiving between two
+copies; the card's click; the refusal in a fight.
+
 ## Website and Discord (on hold, owner 2026-11-11)
 
 - The owner wants TwizCrew tied to a website (a subfolder of twizgame.com first, movable to its own domain) and
@@ -1345,7 +1442,8 @@ templates); whether the six settings tabs fit with icons.
   Basic Action Update (also installed) swaps ranks on the bars too.
 - **Spell helpers removed (2026-11-09, owner: "it isn't needed"):** the module, its window, /tc spells, the wrench
   menu entry and the "new spell" pop-up are gone. Macros it already made stay in the game's macro list (the owner
-  can delete them in /macro). The rank updater (RankUp) now updates every bar spell again.
+  can delete them in /macro). The rank updater (RankUp) now updates every bar spell again. Since 2026-12-06 the Macro
+  maker makes macros again, by the rules learned here: section "Macro maker (2026-12-06)".
 - **Running-off alarm is silent (2026-11-08, owner):** "I don't mind a visible indication but not a sound". The
   flashing row arrow, the pop-up and the big arrow stay; its raid-warning sound and the "With a sound" setting are
   gone, and the running-off pop-up doesn't play the general pop-up sound either.

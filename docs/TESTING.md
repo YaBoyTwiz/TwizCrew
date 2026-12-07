@@ -1274,6 +1274,58 @@ the first time (the icon file is only found at start-up). Riskiest first; screen
 9. **Activity Clear.** Open the panel's Activity tab with more than ten entries: a small **Clear** button right of
    "Scroll for more" empties the list.
 
+## Macro maker (2026-12-06)
+
+Make, change and share macros from recipes (wrench menu > **Macro maker**, or `/tc macro`). Not tried in the game
+yet. **It adds 6 files, so the game must be fully restarted** (a `/reload` is not enough). Make a test macro or two
+you don't mind deleting; it never touches your bars, but check that too. Riskiest first.
+
+1. **Does the game let it make a macro?** Open it, pick **Smart enemy spell**, pick Frostbolt (or any spell),
+   **Create macro**. Open the game's own `/macro` window: under your character's macros there is "Frostbolt" with the
+   question-mark icon and exactly the text the window showed. If nothing is made, the line at the bottom of the window
+   says why: tell Claude those words (the game's `CreateMacro` may work differently on Forever).
+2. **Nothing on the bars.** Look at every bar (and your form or stance bars): nothing moved, nothing new. Then drag
+   the small icon left of the macro's name in **My macros** onto a bar (a click picks it up too): it lands there.
+   Press it: it casts.
+3. **The question mark follows the tooltip.** The new macro on your bar shows the spell's icon, not a question mark
+   (the macro was made with the "follow #showtooltip" icon). If it shows a question mark, tell Claude.
+4. **Save keeps its place.** Click **Edit** on it, tick or change something, **Save changes**: the button stays where
+   it was on your bar and does the new thing. Rename it and save: it still stays. Change a macro by hand in `/macro`,
+   then Edit it here: it opens line by line ("Build my own") with nothing lost.
+5. **Slots.** The headings say "This character (N of 18)" and "All my characters (N of 120)": are those the game's real
+   numbers on Forever? Make one **For all my characters** and log on an alt: it is there.
+6. **Fights.** Start a fight (a training dummy or a mob), then click **Create macro**, **Save changes** or the X: the
+   window says you are in a fight and nothing changes. After the fight nothing happens by itself; click again and it
+   works. Dragging the icon in a fight is refused too.
+7. **Delete asks first.** Click the X on a macro: "Delete the macro ...?" with **Delete** and **Keep it**. Keep it: still
+   there. Delete: gone from the list, `/macro` and your bar.
+8. **Forms by name.** On a druid (or a warrior: stances, a rogue: stealth), pick **Right form first, then cast**: the
+   Form list shows your forms by name (Cat Form, Bear Form...), and the explanation says "if you are not in Cat Form".
+   Make it and try it: the first press shifts, the next casts. If the list is empty or says "Form 1", tell Claude.
+9. **The spell list.** In the spell picker: your spells, each once at its best rank, no passive ones; your pet's spells
+   while a pet is out (hunter or warlock); **Find** narrows it; **Pick a rank** gives a rank menu. **Top trinket** makes
+   a `/use 13` line.
+10. **Focus.** Pick **Control on a focus**, make it with Polymorph (or Hibernate, Shackle...), target a mob, press it:
+    the mob becomes your focus and gets the spell; target another mob and press again: the spell goes to the focus.
+    Does the game's focus work at all in Forever? Tell Claude either way.
+11. **Paste.** Pick **Paste a macro**, paste a macro copied from Discord or a website with spaces in front of the lines:
+    the text below has no spaces in front, and green "Fixed:" lines say what changed. Paste two lines joined into one
+    ("/cast A /cast B"): a yellow line warns. Name it and create it: no line of it is said in chat when you press it.
+    Paste a long text (more than ten lines): does the box stay inside its area? (A tall box that runs over the text
+    below: tell Claude.)
+12. **The window.** Everything fits on the screen at your UI scale; Escape closes it (and the spell picker or recipe
+    list first if open); the explanation and the problems are readable; hover a cut-off explanation for all of it.
+
+**With a friend (both on this version, in the same guild):**
+
+13. **Send.** On a macro click **Send** and pick them: the window says "Sent ...". They get a pop-up "<You> sent you a
+    macro: <name>. Click to look." Nothing is made on their side yet.
+14. **Look and add.** They click the pop-up: the Macro maker opens on "From <you>", with the text, what it does, and a
+    yellow line for each spell their character doesn't know. **No thanks**: nothing is made. Send again (wait 5
+    seconds), **Add it**: the macro is made for that character only. A long macro (near 255 letters) arrives whole.
+15. **Turn it off.** They untick **Let guild mates send me macros** (`/tc`, More): your sends no longer reach them (no
+    pop-up). A friend on an older TwizCrew gets nothing and no error.
+
 ## What to send back
 
 - `/reload`, then tell Claude what you tried and what looked wrong. Claude reads the log file on this PC.

@@ -781,8 +781,13 @@ local function fillEditor(r, e)
 end
 
 local function fillRow(r, e)
+  -- a redraw while the player types in this same "my own text" line keeps the box (hiding it would drop the typing)
+  local old = rawget(r, "tcEntry")
+  local typing = r.edit.HasFocus and r.edit:HasFocus() and e.kind == "raw" and old and old.kind == "raw"
+    and old.i == e.i
   r.tcEntry = e
-  r.label:Hide(); r.note:Hide(); r.check:Hide(); r.edit:Hide()
+  r.label:Hide(); r.note:Hide(); r.check:Hide()
+  if not typing then r.edit:Hide() end
   r.check.tcFn, r.edit.tcFn = nil, nil
   for _, b in ipairs(r.buttons) do b:Hide(); b.tcFn = nil end
   if e.kind == "note" then

@@ -14,6 +14,16 @@ local LINE_H = 18
 local LINES = 20 -- lines shown at once; the mouse wheel scrolls
 
 Changelog.HISTORY = {
+  { ver = "0.4.5", date = "2026-12-06", lines = {
+    "New: the Macro maker. Open it from the wrench menu or type /tc macro.",
+    "  Pick a recipe in plain words, pick your spell, press Create. Then drag the icon to your bar.",
+    "  It shows what the macro will do, and how much room is left.",
+    "  \"Paste a macro\" cleans up a pasted one, so it no longer talks in chat.",
+    "  \"Build my own\" makes anything else from lists, with no typing.",
+    "  Send a macro to a guild mate who has TwizCrew. They choose whether to add it.",
+    "  It never changes your bars, and it waits until you are out of a fight.",
+    "Restart the game fully for this update. A reload is not enough.",
+  } },
   { ver = "0.4.4", date = "2026-12-04", lines = {
     "Alerts no longer pop up in the middle of your screen. They slide out of the crew tab and back in.",
     "  Up to three show at once. A quest share request stays until you answer it.",

@@ -13,14 +13,15 @@ the owner's **guild**: copies talk through the guild and only guild members are 
 
 ## Where we are (started 2026-11-05, newest entry first; each entry carries its own date)
 
+- **v0.4.5 released (2026-12-06, owner: "release"):** the Macro maker with its review fixes. Released without an
+  in-game try. It adds files, so `RESTART_SINCE` is 0.4.5 (a full game restart is needed).
 - **The Macro maker (2026-12-06, owner approved the written description: "go ahead and make this full feature complete,
   do it"):** a window (wrench menu, `/tc macro`) that makes macros from 12 recipes (the owner's own macros), a paste box
   that cleans pasted macros, and "Build my own", a line editor; every macro is explained in plain words with its
   problems; Edit, Delete and Send for each of my macros; a guild mate's macro arrives as a pop-up and is made only on
-  "Add it". It never touches the bars and never acts in a fight. On the branch `pin-party`, **not released, not seen
-  in the game. It adds 6 files (`Tools/MacroLogic.lua`, `Tools/MacroRecipes.lua`, `Tools/Macros.lua`,
-  `Crew/MacroShare.lua`, `UI/MacroWindow.lua`, `UI/MacroForms.lua`), so the next release must set `RESTART_SINCE` to
-  its own version.** Details: section "Macro maker (2026-12-06)"; checks: `docs/TESTING.md`, same name.
+  "Add it". It never touches the bars and never acts in a fight. Reviewed and fixed the same day. It adds 6 files
+  (`Tools/MacroLogic.lua`, `Tools/MacroRecipes.lua`, `Tools/Macros.lua`, `Crew/MacroShare.lua`, `UI/MacroWindow.lua`,
+  `UI/MacroForms.lua`). Details: section "Macro maker (2026-12-06)"; checks: `docs/TESTING.md`, same name.
 - **v0.4.4 released (2026-12-04, owner: "release it"):** alerts from the crew tab with its review fixes. Released
   without an in-game try. No addon files added, so `RESTART_SINCE` stays 0.4.2.
 - **Alerts come out of the crew tab (2026-12-03, owner: "one of the issues people dont like, the alerts currently pop
